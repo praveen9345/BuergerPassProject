@@ -1,0 +1,15 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@app-desk/shared/*": [
+        "../shared/src/*"
+      ]
+    }
+  },
+  "include": [
+    "app",
+    "metro.config.js"
+  ]
+}

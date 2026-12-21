@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      },
+      "package": "com.appdesk.einbuergerungstest",
+      "versionCode": 2
+    },
+    "extra": {
+      "eas": {
+        "projectId": "TODO — set after `eas init` (needs Expo account; do not invent)"
+      },
+      "priceEurLaunch": 4.99,
+      "revenueCatEntitlement": "lifetime",
+      "priceEurFull": 6.99
+    },
+    "ios": {
+      "buildNumber": "2",
+      "bundleIdentifier": "com.appdesk.einbuergerungstest",
+      "supportsTablet": true
+    },
+    "name": "BuergerPass",
+    "orientation": "portrait",
+    "plugins": [
+      "expo-router"
+    ],
+    "scheme": "buergerpass",
+    "slug": "buergerpass",
+    "userInterfaceStyle": "automatic",
+    "version": "1.0.1",
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "updates": {
+      "checkAutomatically": "ON_ERROR_RECOVERY"
+    }
+  }
+}

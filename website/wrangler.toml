@@ -1,0 +1,7 @@
+# Cloudflare Pages project for the German citizenship static trainer.
+# Auth is NOT in this file: run `npx wrangler login` (browser OAuth) once,
+# or set CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID.
+# Deploy: npx wrangler pages deploy dist --project-name german-citizenship-test-trainer
+name = "german-citizenship-test-trainer"
+compatibility_date = "2026-12-21"
+pages_build_output_dir = "./dist"

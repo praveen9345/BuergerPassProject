@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px; --text-xs--line-height: 16px;
+  --text-sm: 14px; --text-sm--line-height: 20px;
+  --text-base: 16px; --text-base--line-height: 24px;
+  --text-lg: 18px; --text-lg--line-height: 28px;
+  --text-xl: 20px; --text-xl--line-height: 28px;
+  --text-2xl: 24px; --text-2xl--line-height: 32px;
+  --text-3xl: 30px; --text-3xl--line-height: 36px;
+  --text-4xl: 36px; --text-4xl--line-height: 40px;
+  --text-5xl: 48px; --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #ffffff; --surface: #ffffff; --surface2: #f7f4ec;
+  --text: #141310; --dim: #6f6a5e; --border: #e3dac6;
+  --accent: #c8102e; --on-accent: #ffffff;
+  --gold: #e8a812; --green: #177245; --green-bg: #e2f2e7;
+  --red-bg: #fbe7ea; --radius: 16px;
+  --space-surface: var(--surface); --space-surface-alt: var(--surface2);
+  --space-muted: var(--dim); --space-border: var(--border); --space-accent: var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161410; --surface: #221f19; --surface2: #2c2820;
+    --text: #f3eee2; --dim: #a89f8d; --border: #3a352a;
+    --accent: #e5484d; --on-accent: #ffffff;
+    --gold: #f0b429; --green: #4cc38a; --green-bg: #173325;
+    --red-bg: #3d1d22;
+  }
+}
+body { font-family: system-ui, "Segoe UI", Roboto, sans-serif; }
+.serif { font-family: Georgia, "Times New Roman", serif; }
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+}

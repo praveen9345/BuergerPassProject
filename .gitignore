@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+.expo/
+android/app/build/
+android/.gradle/
+android/app/.cxx/
+ios/build/
+*.apk
+*.aab
+.env
+*.keystore
