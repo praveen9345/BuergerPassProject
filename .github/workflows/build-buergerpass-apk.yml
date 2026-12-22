@@ -16,50 +16,54 @@ jobs:
         working-directory: app
 
     steps:
-
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Set up Java
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Check preinstalled Android SDK
+      - name: Check Android SDK
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
           test -d "$ANDROID_HOME"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version
 
-      - name: Install project dependencies
+      - name: Align SDK 58 package versions before npm install
         run: |
-          if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
-            npm ci --no-audit --no-fund
-          else
-            npm install --no-audit --no-fund
-          fi
+          npm pkg set 'dependencies.expo=~58.1.4' \
+            'dependencies.expo-router=~58.1.1' \
+            'dependencies.expo-status-bar=~58.0.6' \
+            'dependencies.react-native=0.88.2' \
+            'dependencies.react=19.3.0' \
+            'dependencies.react-dom=19.3.0' \
+            'devDependencies.@types/react=~19.3.0' \
+            'devDependencies.typescript=~6.0.3'
 
-      - name: Align packages with installed Expo SDK
+          npm pkg delete devDependencies.react-dom
+
+          rm -f package-lock.json npm-shrinkwrap.json
+
+          npm install --no-audit --no-fund
+
+      - name: Verify Expo compatibility
         run: |
-          npx expo install --fix --npm
           npx expo install --check
-          npm ls expo expo-linking expo-modules-core react-native
+          npm ls expo expo-linking expo-modules-core react react-dom react-native
 
       - name: Run Expo Doctor
         run: npx expo-doctor
 
-      - name: Show dependency changes made during CI
-        run: |
-          git diff -- package.json package-lock.json || true
-          echo "These changes are temporary; commit compatible versions for repeatable builds."
+      - name: Show dependency changes
+        run: git diff -- package.json package-lock.json || true
 
-      - name: Regenerate Android native project
+      - name: Regenerate native Android project
         run: npx expo prebuild --clean --platform android --non-interactive
 
       - name: Set up Gradle caching
@@ -71,7 +75,7 @@ jobs:
           cd android
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Verify APK output
+      - name: Verify APK
         run: |
           ls -lh android/app/build/outputs/apk/release/
           find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | grep -q .
