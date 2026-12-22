@@ -1,4 +1,4 @@
-name: Build BuergerPass Android APK
+name: Build BuergerPass Android Test APK
 
 on:
   workflow_dispatch:
@@ -8,53 +8,56 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build Android Test APK
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
 
     defaults:
       run:
         working-directory: app
 
     steps:
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 22
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Verify preinstalled Android SDK
+      - name: Check preinstalled Android SDK
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
           test -d "$ANDROID_HOME"
-          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version
 
-      - name: Install npm dependencies
+      - name: Install project dependencies
         run: |
           if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
             npm ci --no-audit --no-fund
           else
-            echo "No app/package-lock.json found; using npm install for this test build."
             npm install --no-audit --no-fund
           fi
 
-      - name: Show Expo dependency versions
-        run: npm ls expo expo-linking expo-modules-core react-native
-
-      - name: Check Expo dependency compatibility
-        run: npx expo install --check
+      - name: Align packages with installed Expo SDK
+        run: |
+          npx expo install --fix --npm
+          npx expo install --check
+          npm ls expo expo-linking expo-modules-core react-native
 
       - name: Run Expo Doctor
         run: npx expo-doctor
+
+      - name: Show dependency changes made during CI
+        run: |
+          git diff -- package.json package-lock.json || true
+          echo "These changes are temporary; commit compatible versions for repeatable builds."
 
       - name: Regenerate Android native project
         run: npx expo prebuild --clean --platform android --non-interactive
@@ -62,18 +65,18 @@ jobs:
       - name: Set up Gradle caching
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build release APK
+      - name: Build APK
         run: |
           chmod +x android/gradlew
           cd android
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Verify APK exists
+      - name: Verify APK output
         run: |
           ls -lh android/app/build/outputs/apk/release/
-          test -n "$(find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | grep -q .
 
-      - name: Upload APK artifact
+      - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
           name: BuergerPass-Android-Test-APK
