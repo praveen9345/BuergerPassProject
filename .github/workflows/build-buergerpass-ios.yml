@@ -17,7 +17,7 @@
 
 name: BuergerPass iOS Signed IPA Build
 
-# Manual build trigger
+# Manual trigger
 on:
   workflow_dispatch:
 
@@ -41,17 +41,17 @@ jobs:
 
     steps:
 
-      # 1. Checkout source code
+      # 1. Checkout repository
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Configure Node.js
+      # 2. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      # 3. Display build environment
+      # 3. Show environment
       - name: Show build environment
         run: |
           set -euo pipefail
@@ -62,7 +62,7 @@ jobs:
           npm --version
           pod --version
 
-      # 4. Verify signing secrets
+      # 4. Validate secrets
       - name: Validate GitHub secrets
         env:
           CERT_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
@@ -87,7 +87,7 @@ jobs:
 
           echo "All required secrets are available."
 
-      # 5. Install application dependencies
+      # 5. Install npm dependencies
       - name: Install application dependencies
         working-directory: app
         run: |
@@ -99,9 +99,9 @@ jobs:
             npm install --legacy-peer-deps
           fi
 
-          echo "Application dependencies installed."
+          echo "Dependencies installed."
 
-      # 6. Fix missing RNScreens dependency
+      # 6. Fix missing RNScreens
       - name: Install react-native-screens
         working-directory: app
         env:
@@ -109,32 +109,24 @@ jobs:
         run: |
           set -euo pipefail
 
-          echo "Checking react-native-screens..."
-
           if [ ! -f node_modules/react-native-screens/RNScreens.podspec ]; then
-            echo "Installing missing react-native-screens..."
-
             npx expo install react-native-screens --npm
           fi
 
           test -f node_modules/react-native-screens/RNScreens.podspec
 
-          echo "RNScreens podspec verified."
+          echo "RNScreens verified."
 
-      # 7. Prepare native iOS project
+      # 7. Prepare iOS project
       - name: Prepare iOS native project
         working-directory: app
         run: |
           set -euo pipefail
 
           if [ ! -d ios ]; then
-            echo "Generating iOS project..."
-
             npx expo prebuild \
               --platform ios \
               --no-install
-          else
-            echo "Existing iOS project detected."
           fi
 
           test -d ios
@@ -146,8 +138,6 @@ jobs:
         working-directory: app/ios
         run: |
           set -euo pipefail
-
-          echo "Installing CocoaPods..."
 
           pod install --repo-update
 
@@ -167,10 +157,8 @@ jobs:
           PROFILE_PATH="$RUNNER_TEMP/build_profile.mobileprovision"
           KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
 
-          # Decode certificate
+          # Decode signing files
           printf '%s' "$CERT_BASE64" | base64 -D > "$CERT_PATH"
-
-          # Decode provisioning profile
           printf '%s' "$PROFILE_BASE64" | base64 -D > "$PROFILE_PATH"
 
           # Create temporary keychain
@@ -186,7 +174,7 @@ jobs:
             -p "$KEYCHAIN_PASSWORD" \
             "$KEYCHAIN_PATH"
 
-          # Import distribution certificate
+          # Import certificate
           security import "$CERT_PATH" \
             -P "$CERT_PASSWORD" \
             -A \
@@ -207,36 +195,58 @@ jobs:
             -d user \
             -s "$KEYCHAIN_PATH"
 
-          # Read provisioning profile
+          # Decode provisioning profile
           security cms -D \
             -i "$PROFILE_PATH" \
             > "$RUNNER_TEMP/profile.plist"
 
+          # Read profile UUID
           PROFILE_UUID=$(
             /usr/libexec/PlistBuddy \
               -c "Print UUID" \
               "$RUNNER_TEMP/profile.plist"
           )
 
+          # Read profile name
           PROFILE_NAME=$(
             /usr/libexec/PlistBuddy \
               -c "Print Name" \
               "$RUNNER_TEMP/profile.plist"
           )
 
+          # Read profile App ID
           PROFILE_APP_ID=$(
             /usr/libexec/PlistBuddy \
               -c "Print Entitlements:application-identifier" \
               "$RUNNER_TEMP/profile.plist"
           )
 
-          EXPECTED_APP_ID="${APPLE_TEAM_ID}.${IOS_BUNDLE_IDENTIFIER}"
+          # Read Apple Team ID
+          PROFILE_TEAM_ID=$(
+            /usr/libexec/PlistBuddy \
+              -c "Print TeamIdentifier:0" \
+              "$RUNNER_TEMP/profile.plist"
+          )
 
-          # Verify correct App ID
-          if [ "$PROFILE_APP_ID" != "$EXPECTED_APP_ID" ]; then
-            echo "::error::Provisioning profile App ID mismatch."
+          # Validate Apple Team
+          if [ "$PROFILE_TEAM_ID" != "$APPLE_TEAM_ID" ]; then
+            echo "::error::Provisioning profile Apple Team mismatch."
             exit 1
           fi
+
+          # Extract bundle ID without App ID prefix
+          PROFILE_BUNDLE_ID="${PROFILE_APP_ID#*.}"
+
+          # Validate bundle ID
+          if [ "$PROFILE_BUNDLE_ID" != "$IOS_BUNDLE_IDENTIFIER" ]; then
+            echo "::error::Provisioning profile bundle ID mismatch."
+            echo "Expected: $IOS_BUNDLE_IDENTIFIER"
+            echo "Profile: $PROFILE_BUNDLE_ID"
+            exit 1
+          fi
+
+          echo "Apple Team verified."
+          echo "Bundle identifier verified."
 
           # Install provisioning profile
           mkdir -p \
@@ -245,16 +255,17 @@ jobs:
           cp "$PROFILE_PATH" \
             "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
 
+          # Save profile details
           echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
           echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
 
-          # Verify signing identity
+          # Check signing identity
           security find-identity \
             -v -p codesigning "$KEYCHAIN_PATH"
 
           echo "Apple signing credentials installed."
 
-      # 10. Detect Xcode workspace and scheme
+      # 10. Detect Xcode workspace
       - name: Detect Xcode workspace
         working-directory: app/ios
         run: |
@@ -284,13 +295,15 @@ jobs:
             ruby -rjson -e '
               data = JSON.parse(File.read(ARGV[0]))
               schemes = data.fetch("workspace", {}).fetch("schemes", [])
-              abort "No Xcode schemes found" if schemes.empty?
+
+              abort "No schemes found" if schemes.empty?
 
               preferred = schemes.find do |s|
                 s.downcase.include?("buergerpass")
               end
 
               abort "BuergerPass scheme not found" unless preferred
+
               puts preferred
             ' "$RUNNER_TEMP/xcode-project.json"
           )
@@ -301,7 +314,7 @@ jobs:
           echo "Workspace: $WORKSPACE_PATH"
           echo "Scheme: $SCHEME"
 
-      # 11. Build signed iOS archive
+      # 11. Build signed archive
       - name: Archive signed iOS application
         run: |
           set -euo pipefail
@@ -317,9 +330,9 @@ jobs:
             CODE_SIGN_IDENTITY="Apple Distribution" \
             PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME"
 
-          echo "iOS archive command completed."
+          echo "Archive command completed."
 
-      # 12. Validate archive before export
+      # 12. Validate archive
       - name: Validate iOS archive
         run: |
           set -euo pipefail
@@ -328,7 +341,7 @@ jobs:
           APPS_DIR="$ARCHIVE/Products/Applications"
 
           if [ ! -d "$APPS_DIR" ]; then
-            echo "::error::Archive has no Applications directory."
+            echo "::error::Applications directory missing."
             exit 1
           fi
 
@@ -341,7 +354,7 @@ jobs:
           )
 
           if [ -z "$APP_PATH" ]; then
-            echo "::error::No iOS app found in archive."
+            echo "::error::iOS app missing from archive."
             exit 1
           fi
 
@@ -360,16 +373,16 @@ jobs:
           )
 
           if [ "$BUNDLE_ID" != "$IOS_BUNDLE_IDENTIFIER" ]; then
-            echo "::error::Bundle identifier mismatch."
+            echo "::error::Archive bundle ID mismatch."
             exit 1
           fi
 
           if [ "$PACKAGE_TYPE" != "APPL" ]; then
-            echo "::error::Archive is not an iOS application."
+            echo "::error::Invalid application package."
             exit 1
           fi
 
-          # Check Xcode archive metadata
+          # Check archive metadata
           /usr/libexec/PlistBuddy \
             -c "Print :ApplicationProperties:ApplicationPath" \
             "$ARCHIVE/Info.plist" > /dev/null || {
@@ -377,9 +390,9 @@ jobs:
               exit 1
             }
 
-          echo "Valid iOS application archive."
+          echo "iOS archive validated."
 
-      # 13. Create App Store export configuration
+      # 13. Create export options
       - name: Create ExportOptions.plist
         run: |
           set -euo pipefail
@@ -447,7 +460,7 @@ jobs:
 
           echo "Signed IPA created successfully."
 
-      # 15. Upload IPA to GitHub Actions
+      # 15. Upload IPA artifact
       - name: Upload signed IPA
         uses: actions/upload-artifact@v4
         with:
@@ -456,7 +469,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # 16. Remove temporary signing files
+      # 16. Cleanup signing files
       - name: Cleanup signing files
         if: always()
         run: |
@@ -472,5 +485,5 @@ jobs:
           echo "Signing cleanup completed."
 
 # ==========================================================
-# END OF WORKFLOW
+# END OF BUERGERPASS iOS WORKFLOW
 # ==========================================================
