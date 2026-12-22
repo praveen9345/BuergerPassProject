@@ -3,10 +3,14 @@ name: Build BuergerPass Android APK
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build-apk:
-    name: Build Android Release APK
+    name: Build Android Test APK
     runs-on: ubuntu-latest
+    timeout-minutes: 60
 
     defaults:
       run:
@@ -16,27 +20,32 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
-      - name: Setup Java 17
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Verify preinstalled Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          test -d "$ANDROID_HOME"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version
 
-      - name: Install dependencies
+      - name: Install npm dependencies
         run: npm ci
 
-      - name: Check Expo dependencies
-        run: |
-          npm ls expo expo-linking expo-modules-core react-native
-          npx expo install --check
+      - name: Show Expo dependency versions
+        run: npm ls expo expo-linking expo-modules-core react-native
+
+      - name: Check Expo dependency compatibility
+        run: npx expo install --check
 
       - name: Run Expo Doctor
         run: npx expo-doctor
@@ -44,21 +53,24 @@ jobs:
       - name: Regenerate Android native project
         run: npx expo prebuild --clean --platform android --non-interactive
 
-      - name: Setup Gradle
+      - name: Set up Gradle caching
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Make Gradle executable
-        run: chmod +x android/gradlew
-
-      - name: Build Release APK
+      - name: Build release APK
         run: |
+          chmod +x android/gradlew
           cd android
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Upload APK
+      - name: Verify APK exists
+        run: |
+          ls -lh android/app/build/outputs/apk/release/
+          test -n "$(find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BuergerPass-Android-Release-APK
+          name: BuergerPass-Android-Test-APK
           path: app/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
