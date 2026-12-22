@@ -1,43 +1,78 @@
-name: Build BuergerPass Android Test APK
+name: Build BuergerPass Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - ".github/workflows/build-buergerpass-apk.yml"
 
 permissions:
   contents: read
 
 jobs:
   build-apk:
+    name: Build Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
 
     defaults:
       run:
         working-directory: app
 
+    env:
+      CI: "1"
+
     steps:
+
+      # ========================================
+      # 1. CHECKOUT
+      # ========================================
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 22
+      # ========================================
+      # 2. NODE.JS
+      # ========================================
+
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: "22"
 
-      - name: Set up JDK 17
+      # ========================================
+      # 3. JAVA
+      # ========================================
+
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
-      - name: Check Android SDK
+      # ========================================
+      # 4. ANDROID SDK
+      # ========================================
+
+      - name: Verify Android SDK
         run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
           test -d "$ANDROID_HOME"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version
+          java -version
+          node --version
+          npm --version
 
-      - name: Align SDK 58 package versions before npm install
+      # ========================================
+      # 5. ALIGN EXPO SDK 58 DEPENDENCIES
+      # ========================================
+
+      - name: Fix Expo and React versions
         run: |
-          npm pkg set 'dependencies.expo=~58.1.4' \
+          npm pkg set \
+            'dependencies.expo=~58.1.4' \
             'dependencies.expo-router=~58.1.1' \
             'dependencies.expo-status-bar=~58.0.6' \
             'dependencies.react-native=0.88.2' \
@@ -46,44 +81,227 @@ jobs:
             'devDependencies.@types/react=~19.3.0' \
             'devDependencies.typescript=~6.0.3'
 
+          npm pkg delete devDependencies.react
+          npm pkg delete devDependencies.react-native
           npm pkg delete devDependencies.react-dom
+          npm pkg delete devDependencies.expo
+          npm pkg delete devDependencies.expo-router
+          npm pkg delete devDependencies.expo-status-bar
 
           rm -f package-lock.json npm-shrinkwrap.json
 
           npm install --no-audit --no-fund
 
-      - name: Verify Expo compatibility
+      # ========================================
+      # 6. INSTALL MISSING EXPO ROUTER MODULES
+      # ========================================
+
+      - name: Install required Expo dependencies
+        run: |
+          npx expo install \
+            expo-constants \
+            expo-linking \
+            react-native-safe-area-context \
+            react-native-screens \
+            expo-splash-screen \
+            --npm
+
+      # ========================================
+      # 7. FIX EXPO PACKAGE COMPATIBILITY
+      # ========================================
+
+      - name: Fix Expo package compatibility
+        run: |
+          npx expo install --fix --npm
+
+      # ========================================
+      # 8. FIX APP.JSON SPLASH CONFIGURATION
+      # ========================================
+
+      - name: Fix deprecated splash configuration
+        run: |
+          node <<'NODE'
+          const fs = require("fs");
+
+          const configPath = "app.json";
+
+          if (!fs.existsSync(configPath)) {
+            console.log("No app.json found.");
+            process.exit(0);
+          }
+
+          const config = JSON.parse(
+            fs.readFileSync(configPath, "utf8")
+          );
+
+          if (!config.expo) {
+            throw new Error("Missing expo configuration");
+          }
+
+          const expo = config.expo;
+
+          const splash = expo.splash;
+
+          if (splash) {
+            console.log("Migrating deprecated splash configuration");
+
+            const options = {};
+
+            if (splash.backgroundColor) {
+              options.backgroundColor =
+                splash.backgroundColor;
+            }
+
+            if (splash.image) {
+              if (fs.existsSync(splash.image)) {
+                options.image = splash.image;
+              } else {
+                console.log(
+                  "Splash image not found:",
+                  splash.image
+                );
+              }
+            }
+
+            if (splash.resizeMode) {
+              options.resizeMode =
+                splash.resizeMode;
+            }
+
+            expo.plugins = expo.plugins || [];
+
+            const hasSplashPlugin =
+              expo.plugins.some((plugin) => {
+                if (typeof plugin === "string") {
+                  return plugin === "expo-splash-screen";
+                }
+
+                return (
+                  Array.isArray(plugin) &&
+                  plugin[0] === "expo-splash-screen"
+                );
+              });
+
+            if (!hasSplashPlugin) {
+              expo.plugins.push([
+                "expo-splash-screen",
+                options
+              ]);
+            }
+
+            delete expo.splash;
+          }
+
+          if (expo.android) {
+            delete expo.android.splash;
+          }
+
+          if (expo.ios) {
+            delete expo.ios.splash;
+          }
+
+          fs.writeFileSync(
+            configPath,
+            JSON.stringify(config, null, 2) + "\n"
+          );
+
+          console.log("Expo splash configuration updated");
+          NODE
+
+      # ========================================
+      # 9. VERIFY DEPENDENCIES
+      # ========================================
+
+      - name: Check Expo compatibility
         run: |
           npx expo install --check
-          npm ls expo expo-linking expo-modules-core react react-dom react-native
+
+      # ========================================
+      # 10. PREPARE CLEAN NATIVE GENERATION
+      # ========================================
+
+      - name: Remove old generated native projects
+        run: |
+          rm -rf android ios
+
+          echo "Old native projects removed."
+          echo "Expo will regenerate Android files."
+
+      # ========================================
+      # 11. EXPO DOCTOR
+      # ========================================
 
       - name: Run Expo Doctor
-        run: npx expo-doctor
+        run: |
+          npx expo-doctor --verbose
 
-      - name: Show dependency changes
-        run: git diff -- package.json package-lock.json || true
+      # ========================================
+      # 12. GENERATE ANDROID PROJECT
+      # ========================================
 
-      - name: Regenerate native Android project
-        run: npx expo prebuild --clean --platform android --non-interactive
+      - name: Generate Android native project
+        run: |
+          npx expo prebuild \
+            --platform android \
+            --non-interactive
 
-      - name: Set up Gradle caching
+      # ========================================
+      # 13. GRADLE CACHE
+      # ========================================
+
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build APK
+      # ========================================
+      # 14. BUILD RELEASE APK
+      # ========================================
+
+      - name: Build Android release APK
         run: |
-          chmod +x android/gradlew
           cd android
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Verify APK
+          chmod +x gradlew
+
+          ./gradlew \
+            :app:assembleRelease \
+            --no-daemon \
+            --stacktrace
+
+      # ========================================
+      # 15. VERIFY APK
+      # ========================================
+
+      - name: Verify APK exists
         run: |
-          ls -lh android/app/build/outputs/apk/release/
-          find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | grep -q .
+          echo "Checking generated APK..."
 
-      - name: Upload test APK
+          find android/app/build/outputs/apk \
+            -type f \
+            -name "*.apk"
+
+          test -n "$(find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+
+      # ========================================
+      # 16. UPLOAD APK
+      # ========================================
+
+      - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: BuergerPass-Android-Test-APK
+          name: BuergerPass-Android-APK
           path: app/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      # ========================================
+      # 17. FAILURE DIAGNOSTICS
+      # ========================================
+
+      - name: Show dependency information on failure
+        if: failure()
+        run: |
+          echo "Installed package versions:"
+          npm ls expo react react-dom react-native --depth=0 || true
+
+          echo "Git changes:"
+          git status --short || true
