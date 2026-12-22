@@ -43,11 +43,11 @@ jobs:
 
       # 1. Checkout source
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       # 2. Setup Node.js 22
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: "22"
 
@@ -113,13 +113,35 @@ jobs:
 
           npx expo install --fix
 
+          # Required peers of expo-router (not auto-installed
+          # when legacy-peer-deps is on)
+          npx expo install \
+            react-native-safe-area-context \
+            react-native-screens \
+            expo-linking \
+            expo-constants \
+            @expo/metro-runtime
+
           echo "Checking Expo dependency compatibility..."
 
           npx expo install --check
 
           test -f node_modules/react-native-screens/RNScreens.podspec
+          test -f node_modules/react-native-safe-area-context/package.json
 
           echo "Navigation dependencies verified."
+
+      # 6b. Catch JavaScript errors before the slow native build
+      - name: Check JavaScript bundle
+        working-directory: app
+        run: |
+          set -euo pipefail
+
+          npx expo export \
+            --platform ios \
+            --output-dir "$RUNNER_TEMP/bundle-check"
+
+          echo "JavaScript bundle OK."
 
       # 7. Prepare iOS project
       - name: Prepare iOS native project
@@ -489,7 +511,7 @@ jobs:
 
       # 15. Upload IPA
       - name: Upload signed IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: BuergerPass-iOS-Signed-IPA
           path: ${{ runner.temp }}/ipa-output/*.ipa
