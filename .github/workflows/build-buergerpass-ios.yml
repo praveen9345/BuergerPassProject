@@ -9,7 +9,7 @@ permissions:
 jobs:
   build-ios:
     name: Build BuergerPass Signed IPA
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 120
 
     defaults:
