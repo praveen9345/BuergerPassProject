@@ -228,11 +228,20 @@ jobs:
               "$RUNNER_TEMP/profile.plist"
           )
 
-          # Validate Apple Team
+          # Check Apple Team IDs
+          echo "======================================"
+          echo "APPLE TEAM VALIDATION"
+          echo "======================================"
+          
+          echo "Workflow Team ID: $APPLE_TEAM_ID"
+          echo "Profile Team ID: $PROFILE_TEAM_ID"
+          
           if [ "$PROFILE_TEAM_ID" != "$APPLE_TEAM_ID" ]; then
-            echo "::error::Provisioning profile Apple Team mismatch."
+            echo "::error::Apple Team ID mismatch."
             exit 1
           fi
+          
+          echo "Apple Team ID verified."
 
           # Extract bundle ID without App ID prefix
           PROFILE_BUNDLE_ID="${PROFILE_APP_ID#*.}"
