@@ -32,7 +32,7 @@ jobs:
 
     env:
       CI: "1"
-      APPLE_TEAM_ID: "8224V83N53"
+      APPLE_TEAM_ID: "8Z24V83N53"
       IOS_BUNDLE_IDENTIFIER: ${{ secrets.IOS_BUNDLE_IDENTIFIER }}
 
     defaults:
