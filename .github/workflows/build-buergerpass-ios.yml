@@ -109,12 +109,9 @@ jobs:
         run: |
           set -euo pipefail
 
-          echo "Aligning Expo Router and React Native Screens..."
+          echo "Aligning Expo SDK dependencies..."
 
-          npx expo install \
-            expo-router \
-            react-native-screens \
-            --npm
+          npx expo install --fix
 
           echo "Checking Expo dependency compatibility..."
 
@@ -261,6 +258,43 @@ jobs:
 
           echo "Apple signing credentials installed."
 
+      # 9b. Apply manual signing to the app target only (not Pods)
+      - name: Configure app target signing
+        working-directory: app/ios
+        run: |
+          set -euo pipefail
+
+          ruby <<'RUBY'
+          require "xcodeproj"
+
+          path = Dir.glob("*.xcodeproj").reject { |p| p == "Pods.xcodeproj" }.first
+          abort "Xcode project not found" unless path
+
+          project = Xcodeproj::Project.open(path)
+          apps = project.targets.select do |t|
+            t.respond_to?(:product_type) &&
+              t.product_type == "com.apple.product-type.application"
+          end
+          abort "App target not found" if apps.empty?
+
+          apps.each do |target|
+            target.build_configurations.each do |config|
+              next unless config.name == "Release"
+
+              settings = config.build_settings
+              settings["CODE_SIGN_STYLE"] = "Manual"
+              settings["DEVELOPMENT_TEAM"] = ENV.fetch("APPLE_TEAM_ID")
+              settings["CODE_SIGN_IDENTITY"] = "Apple Distribution"
+              settings["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+              settings["PROVISIONING_PROFILE_SPECIFIER"] = ENV.fetch("PROFILE_NAME")
+            end
+          end
+
+          project.save
+          RUBY
+
+          echo "App target signing configured."
+
       # 10. Detect Xcode workspace
       - name: Detect Xcode workspace
         working-directory: app/ios
@@ -321,10 +355,7 @@ jobs:
             -configuration Release \
             -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/BuergerPass.xcarchive" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME"
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
 
           echo "Archive completed."
 
