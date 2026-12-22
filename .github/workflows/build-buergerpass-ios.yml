@@ -1,0 +1,493 @@
+name: BuergerPass iOS Signed IPA Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    name: Build BuergerPass Signed IPA
+    runs-on: macos-26
+    timeout-minutes: 120
+
+    defaults:
+      run:
+        working-directory: app
+
+    env:
+      CI: "1"
+      NODE_ENV: production
+
+    steps:
+
+      # ========================================
+      # 1. CHECKOUT
+      # ========================================
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ========================================
+      # 2. SELECT XCODE
+      # ========================================
+
+      - name: Configure Xcode
+        run: |
+          echo "Available Xcode versions:"
+          ls -d /Applications/Xcode*.app || true
+
+          if [ -d /Applications/Xcode_27.app ]; then
+            sudo xcode-select -s \
+              /Applications/Xcode_27.app/Contents/Developer
+          elif [ -d /Applications/Xcode_27.1.app ]; then
+            sudo xcode-select -s \
+              /Applications/Xcode_27.1.app/Contents/Developer
+          else
+            echo "Using installed default Xcode"
+          fi
+
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      # ========================================
+      # 3. NODE.JS
+      # ========================================
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # ========================================
+      # 4. FIX EXPO DEPENDENCIES
+      # ========================================
+
+      - name: Align Expo SDK 58 dependencies
+        run: |
+          npm pkg set \
+            'dependencies.expo=~58.1.4' \
+            'dependencies.expo-router=~58.1.1' \
+            'dependencies.expo-status-bar=~58.0.6' \
+            'dependencies.react-native=0.88.2' \
+            'dependencies.react=19.3.0' \
+            'dependencies.react-dom=19.3.0' \
+            'devDependencies.@types/react=~19.3.0' \
+            'devDependencies.typescript=~6.0.3'
+
+          npm pkg delete devDependencies.react
+          npm pkg delete devDependencies.react-native
+          npm pkg delete devDependencies.react-dom
+          npm pkg delete devDependencies.expo
+          npm pkg delete devDependencies.expo-router
+          npm pkg delete devDependencies.expo-status-bar
+
+          rm -f package-lock.json npm-shrinkwrap.json
+
+          npm install --no-audit --no-fund
+
+      # ========================================
+      # 5. INSTALL EXPO NATIVE MODULES
+      # ========================================
+
+      - name: Install Expo dependencies
+        run: |
+          npx expo install \
+            expo-constants \
+            expo-linking \
+            react-native-safe-area-context \
+            react-native-screens \
+            expo-splash-screen \
+            --npm
+
+          npx expo install --fix --npm
+
+      # ========================================
+      # 6. CONFIGURE IOS APPLICATION
+      # ========================================
+
+      - name: Configure iOS app
+        env:
+          IOS_BUNDLE_IDENTIFIER: ${{ secrets.IOS_BUNDLE_IDENTIFIER }}
+        run: |
+          node <<'NODE'
+          const fs = require("fs");
+
+          const path = "app.json";
+
+          if (!fs.existsSync(path)) {
+            throw new Error(
+              "app.json not found. Check Expo configuration."
+            );
+          }
+
+          const config = JSON.parse(
+            fs.readFileSync(path, "utf8")
+          );
+
+          const expo = config.expo;
+
+          if (!expo) {
+            throw new Error("Missing Expo configuration");
+          }
+
+          const bundleId =
+            process.env.IOS_BUNDLE_IDENTIFIER;
+
+          if (!bundleId) {
+            throw new Error(
+              "IOS_BUNDLE_IDENTIFIER secret is missing"
+            );
+          }
+
+          expo.ios = expo.ios || {};
+
+          expo.ios.bundleIdentifier = bundleId;
+
+          expo.ios.buildNumber =
+            expo.ios.buildNumber || "1";
+
+          // Migrate deprecated splash configuration.
+          const splash = expo.splash;
+
+          if (splash) {
+            const options = {};
+
+            if (splash.backgroundColor) {
+              options.backgroundColor =
+                splash.backgroundColor;
+            }
+
+            if (
+              splash.image &&
+              fs.existsSync(splash.image)
+            ) {
+              options.image = splash.image;
+            }
+
+            if (splash.resizeMode) {
+              options.resizeMode = splash.resizeMode;
+            }
+
+            expo.plugins = expo.plugins || [];
+
+            const exists = expo.plugins.some(
+              (plugin) =>
+                plugin === "expo-splash-screen" ||
+                (
+                  Array.isArray(plugin) &&
+                  plugin[0] === "expo-splash-screen"
+                )
+            );
+
+            if (!exists) {
+              expo.plugins.push([
+                "expo-splash-screen",
+                options
+              ]);
+            }
+
+            delete expo.splash;
+          }
+
+          delete expo.ios.splash;
+
+          if (expo.android) {
+            delete expo.android.splash;
+          }
+
+          fs.writeFileSync(
+            path,
+            JSON.stringify(config, null, 2) + "\n"
+          );
+
+          console.log("iOS configuration completed");
+          NODE
+
+      # ========================================
+      # 7. VERIFY EXPO
+      # ========================================
+
+      - name: Verify Expo dependencies
+        run: |
+          npx expo install --check
+
+      # ========================================
+      # 8. REGENERATE IOS PROJECT
+      # ========================================
+
+      - name: Generate clean iOS project
+        run: |
+          rm -rf ios
+
+          npx expo prebuild \
+            --platform ios \
+            --non-interactive
+
+      # ========================================
+      # 9. COCOAPODS
+      # ========================================
+
+      - name: Install CocoaPods
+        run: |
+          cd ios
+          pod install --repo-update
+
+      # ========================================
+      # 10. INSTALL APPLE SIGNING CREDENTIALS
+      # ========================================
+
+      - name: Install Apple certificate and profile
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          CERTIFICATE_PATH="$RUNNER_TEMP/certificate.p12"
+          PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+
+          printf '%s' "$BUILD_CERTIFICATE_BASE64" \
+            | base64 --decode > "$CERTIFICATE_PATH"
+
+          printf '%s' "$BUILD_PROVISION_PROFILE_BASE64" \
+            | base64 --decode > "$PROFILE_PATH"
+
+          security create-keychain \
+            -p "$KEYCHAIN_PASSWORD" \
+            "$KEYCHAIN_PATH"
+
+          security set-keychain-settings \
+            -lut 21600 "$KEYCHAIN_PATH"
+
+          security unlock-keychain \
+            -p "$KEYCHAIN_PASSWORD" \
+            "$KEYCHAIN_PATH"
+
+          security import "$CERTIFICATE_PATH" \
+            -P "$P12_PASSWORD" \
+            -A \
+            -t cert \
+            -f pkcs12 \
+            -k "$KEYCHAIN_PATH"
+
+          security list-keychains \
+            -d user \
+            -s "$KEYCHAIN_PATH" login.keychain-db
+
+          security default-keychain \
+            -s "$KEYCHAIN_PATH"
+
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -s \
+            -k "$KEYCHAIN_PASSWORD" \
+            "$KEYCHAIN_PATH"
+
+          security cms -D \
+            -i "$PROFILE_PATH" \
+            > "$RUNNER_TEMP/profile.plist"
+
+          PROFILE_UUID=$(
+            /usr/libexec/PlistBuddy \
+              -c "Print :UUID" \
+              "$RUNNER_TEMP/profile.plist"
+          )
+
+          PROFILE_NAME=$(
+            /usr/libexec/PlistBuddy \
+              -c "Print :Name" \
+              "$RUNNER_TEMP/profile.plist"
+          )
+
+          TEAM_ID=$(
+            /usr/libexec/PlistBuddy \
+              -c "Print :TeamIdentifier:0" \
+              "$RUNNER_TEMP/profile.plist"
+          )
+
+          mkdir -p \
+            "$HOME/Library/MobileDevice/Provisioning Profiles"
+
+          cp "$PROFILE_PATH" \
+            "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+
+          echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
+          echo "APPLE_TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
+
+          echo "Signing credentials installed."
+
+          security find-identity \
+            -v \
+            -p codesigning \
+            "$KEYCHAIN_PATH"
+
+      # ========================================
+      # 11. DETECT XCODE WORKSPACE
+      # ========================================
+
+      - name: Detect Xcode workspace and scheme
+        id: xcode
+        run: |
+          set -euo pipefail
+
+          WORKSPACE=$(
+            find ios \
+              -maxdepth 2 \
+              -name "*.xcworkspace" \
+              ! -path "*/Pods/*" \
+              -print \
+              -quit
+          )
+
+          if [ -z "$WORKSPACE" ]; then
+            echo "No Xcode workspace found."
+            exit 1
+          fi
+
+          SCHEME=$(
+            xcodebuild \
+              -list \
+              -json \
+              -workspace "$WORKSPACE" \
+            | python3 -c '
+          import json,sys
+          data=json.load(sys.stdin)
+          schemes=data.get("workspace",{}).get("schemes",[])
+          schemes=[s for s in schemes if s != "Pods"]
+          if not schemes:
+              sys.exit("No app scheme found")
+          print(schemes[0])
+          '
+          )
+
+          echo "workspace=$WORKSPACE" >> "$GITHUB_OUTPUT"
+          echo "scheme=$SCHEME" >> "$GITHUB_OUTPUT"
+
+          echo "Workspace: $WORKSPACE"
+          echo "Scheme: $SCHEME"
+
+      # ========================================
+      # 12. BUILD SIGNED IOS ARCHIVE
+      # ========================================
+
+      - name: Build signed iOS archive
+        env:
+          IOS_BUNDLE_IDENTIFIER: ${{ secrets.IOS_BUNDLE_IDENTIFIER }}
+        run: |
+          set -euo pipefail
+
+          xcodebuild archive \
+            -workspace "${{ steps.xcode.outputs.workspace }}" \
+            -scheme "${{ steps.xcode.outputs.scheme }}" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/BuergerPass.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            CODE_SIGNING_ALLOWED=YES
+
+      # ========================================
+      # 13. CREATE EXPORT CONFIGURATION
+      # ========================================
+
+      - name: Create IPA export options
+        env:
+          IOS_BUNDLE_IDENTIFIER: ${{ secrets.IOS_BUNDLE_IDENTIFIER }}
+        run: |
+          python3 <<'PY'
+          import os
+          import plistlib
+
+          options = {
+              "method": "app-store-connect",
+              "signingStyle": "manual",
+              "teamID": os.environ["APPLE_TEAM_ID"],
+              "signingCertificate": "Apple Distribution",
+              "provisioningProfiles": {
+                  os.environ["IOS_BUNDLE_IDENTIFIER"]:
+                      os.environ["PROFILE_NAME"]
+              },
+              "uploadSymbols": True,
+              "stripSwiftSymbols": True
+          }
+
+          output = os.path.join(
+              os.environ["RUNNER_TEMP"],
+              "ExportOptions.plist"
+          )
+
+          with open(output, "wb") as f:
+              plistlib.dump(options, f)
+
+          print("ExportOptions.plist created")
+          PY
+
+      # ========================================
+      # 14. EXPORT SIGNED IPA
+      # ========================================
+
+      - name: Export signed IPA
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$RUNNER_TEMP/ipa-output"
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/BuergerPass.xcarchive" \
+            -exportPath "$RUNNER_TEMP/ipa-output" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+
+      # ========================================
+      # 15. COPY IPA
+      # ========================================
+
+      - name: Copy BuergerPass IPA
+        run: |
+          set -euo pipefail
+
+          IPA_FILE=$(
+            find "$RUNNER_TEMP/ipa-output" \
+              -maxdepth 1 \
+              -name "*.ipa" \
+              -print \
+              -quit
+          )
+
+          if [ -z "$IPA_FILE" ]; then
+            echo "IPA file not found."
+            exit 1
+          fi
+
+          cp "$IPA_FILE" \
+            "$GITHUB_WORKSPACE/BuergerPass-Signed.ipa"
+
+      # ========================================
+      # 16. VERIFY IPA
+      # ========================================
+
+      - name: Verify signed IPA
+        run: |
+          ls -lh \
+            "$GITHUB_WORKSPACE/BuergerPass-Signed.ipa"
+
+          unzip -t \
+            "$GITHUB_WORKSPACE/BuergerPass-Signed.ipa"
+
+      # ========================================
+      # 17. UPLOAD ARTIFACT
+      # ========================================
+
+      - name: Upload signed IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: BuergerPass-iOS-Signed-IPA
+          path: BuergerPass-Signed.ipa
+          if-no-files-found: error
+          retention-days: 30
