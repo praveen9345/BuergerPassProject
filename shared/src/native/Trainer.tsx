@@ -20,6 +20,14 @@ import {
   saveVoucherCode,
 } from "./purchases";
 import { Paywall } from "./Paywall";
+import {
+  MAX_DEVICES,
+  deviceLabel,
+  getRegisteredDevices,
+  registerDevice,
+  removeDevice,
+  type RegisteredDevice,
+} from "./deviceLimit";
 import { Quiz, type QuizQuestion, type QuizResult } from "./Quiz";
 import { FlyHere } from "./FlyHere";
 import { CitizenshipCheck } from "./CitizenshipCheck";
@@ -116,6 +124,11 @@ export function Trainer({ config }: { config: TrainerConfig }) {
   const [purchasesReady, setPurchasesReady] = useState(false);
   /** v1.0 paid-download buyer (iOS / Android) — stays unlocked in v1.1. */
   const [paidDownload, setPaidDownload] = useState(false);
+  /** 5-device limit (v1.1): true when this device is NOT on the list and
+   * 5 devices already are. Preview unlock bypasses the limit (test only). */
+  const [deviceLimitReached, setDeviceLimitReached] = useState(false);
+  const [devices, setDevices] = useState<RegisteredDevice[]>([]);
+  const [thisDeviceId, setThisDeviceId] = useState("");
   /** Real store price of the lifetime package, when RevenueCat is set up. */
   const [priceString, setPriceString] = useState("");
   const [purchaseBusy, setPurchaseBusy] = useState(false);
@@ -139,10 +152,12 @@ export function Trainer({ config }: { config: TrainerConfig }) {
   const LF = (k: string, fb: string) => labels[k] ?? EN_FALLBACK[k] ?? fb;
   const rtl = config.languages.find((l) => l.code === lang)?.rtl ?? false;
   // v1.1 gate: full app = RevenueCat "lifetime" entitlement OR the
-  // clearly-labelled preview unlock OR a v1.0 paid download. The paid
-  // download path must NOT break v1.0 behaviour: v1.0 buyers already
-  // paid €6.99, so they are never asked to pay again in v1.1.
-  const isPro = entitled || preview || paidDownload;
+  // clearly-labelled preview unlock OR a v1.0 paid download — AND, for
+  // the two paid paths, this device must be within the 5-device limit.
+  // The paid download path must NOT break v1.0 behaviour: v1.0 buyers
+  // already paid €6.99, so they are never asked to pay again in v1.1.
+  // The preview unlock bypasses the device limit (test builds only).
+  const isPro = preview || ((entitled || paidDownload) && !deviceLimitReached);
 
   useEffect(() => {
     (async () => {
@@ -162,7 +177,22 @@ export function Trainer({ config }: { config: TrainerConfig }) {
         setPurchasesReady(ent.configured);
         // v1.0 paid-download grandfathering (iOS + Android): a device
         // that already has saved app state was a paid install.
-        setPaidDownload(await detectPaidDownloadUnlock(config.storageKey));
+        const paidDl = await detectPaidDownloadUnlock(config.storageKey);
+        setPaidDownload(paidDl);
+        // 5-device limit: only paid paths register a device. When the
+        // limit is reached this device stays locked until an old device
+        // is removed in Settings (see the Devices section below).
+        // NOTE: the list is stored on this device only until the server
+        // exists — see deviceLimit.ts. Do not claim cross-device
+        // enforcement yet.
+        if (ent.entitled || paidDl) {
+          const check = await registerDevice();
+          setDevices(check.devices);
+          setThisDeviceId(check.thisDeviceId);
+          setDeviceLimitReached(!check.allowed);
+        } else {
+          setDevices(await getRegisteredDevices());
+        }
         const offering = await getLifetimeOffering(config.entitlementId);
         if (offering?.priceString) setPriceString(offering.priceString);
         setSavedVoucher(await getVoucherCode());
@@ -656,10 +686,37 @@ export function Trainer({ config }: { config: TrainerConfig }) {
                   <Text style={styles.dim}>{L("proFeatures")}</Text>
                   <Pressable
                     style={[styles.primary, { backgroundColor: config.accent, marginTop: 12 }]}
-                    onPress={async () => { const ok = await restorePurchases(config.entitlementId); if (ok) setEntitled(true); }}
+                    onPress={async () => { const ok = await restorePurchases(config.entitlementId); if (ok) { setEntitled(true); const check = await registerDevice(); setDevices(check.devices); setThisDeviceId(check.thisDeviceId); setDeviceLimitReached(!check.allowed); } }}
                   >
                     <Text style={styles.primaryText}>{LF("restore", "Restore purchase")}</Text>
                   </Pressable>
+                  {devices.length > 0 ? (
+                    <View>
+                      <Text style={[styles.section, { marginTop: 16 }]}>{LF("yourDevices", "Your devices")} ({devices.length}/{MAX_DEVICES})</Text>
+                      <Text style={styles.dim}>{LF("devicesHint", "One purchase works on up to 5 devices. Remove an old device to free a slot — for example when you get a new phone.")}</Text>
+                      {devices.map((d) => (
+                        <View key={d.id} style={[styles.card, { backgroundColor: config.surface2, borderColor: config.border, marginTop: 8 }]}>
+                          <Text style={styles.cardTitle}>{deviceLabel(d, thisDeviceId)}</Text>
+                          <Pressable
+                            style={[styles.secondary, { marginTop: 6 }]}
+                            onPress={async () => {
+                              const next = await removeDevice(d.id);
+                              setDevices(next);
+                              // If a slot freed up, try registering this device again.
+                              if (deviceLimitReached) {
+                                const check = await registerDevice();
+                                setDevices(check.devices);
+                                setThisDeviceId(check.thisDeviceId);
+                                setDeviceLimitReached(!check.allowed);
+                              }
+                            }}
+                          >
+                            <Text style={styles.secondaryText}>{LF("removeDevice", "Remove this device")}</Text>
+                          </Pressable>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
                 </View>
               ) : (
                 <Paywall
@@ -672,16 +729,59 @@ export function Trainer({ config }: { config: TrainerConfig }) {
                   busy={purchaseBusy}
                   onPurchase={async () => {
                     setPurchaseBusy(true);
-                    try { const ok = await purchasePackage(config.entitlementId); if (ok) setEntitled(true); } finally { setPurchaseBusy(false); }
+                    try {
+                      const ok = await purchasePackage(config.entitlementId);
+                      if (ok) {
+                        setEntitled(true);
+                        const check = await registerDevice();
+                        setDevices(check.devices);
+                        setThisDeviceId(check.thisDeviceId);
+                        setDeviceLimitReached(!check.allowed);
+                      }
+                    } finally { setPurchaseBusy(false); }
                   }}
                   onRestore={async () => {
                     setPurchaseBusy(true);
-                    try { const ok = await restorePurchases(config.entitlementId); if (ok) setEntitled(true); } finally { setPurchaseBusy(false); }
+                    try {
+                      const ok = await restorePurchases(config.entitlementId);
+                      if (ok) {
+                        setEntitled(true);
+                        const check = await registerDevice();
+                        setDevices(check.devices);
+                        setThisDeviceId(check.thisDeviceId);
+                        setDeviceLimitReached(!check.allowed);
+                      }
+                    } finally { setPurchaseBusy(false); }
                   }}
                   onVoucher={async (code) => { const clean = await saveVoucherCode(code); setSavedVoucher(clean || null); }}
                   savedVoucher={savedVoucher}
+                  deviceLimitReached={deviceLimitReached}
                 />
               )}
+              {deviceLimitReached && devices.length > 0 ? (
+                <View>
+                  <Text style={[styles.section, { marginTop: 16 }]}>{LF("yourDevices", "Your devices")} ({devices.length}/{MAX_DEVICES})</Text>
+                  <Text style={styles.dim}>{LF("devicesHint", "One purchase works on up to 5 devices. Remove an old device to free a slot — for example when you get a new phone.")}</Text>
+                  {devices.map((d) => (
+                    <View key={d.id} style={[styles.card, { backgroundColor: config.surface2, borderColor: config.border, marginTop: 8 }]}>
+                      <Text style={styles.cardTitle}>{deviceLabel(d, thisDeviceId)}</Text>
+                      <Pressable
+                        style={[styles.secondary, { marginTop: 6 }]}
+                        onPress={async () => {
+                          const next = await removeDevice(d.id);
+                          setDevices(next);
+                          const check = await registerDevice();
+                          setDevices(check.devices);
+                          setThisDeviceId(check.thisDeviceId);
+                          setDeviceLimitReached(!check.allowed);
+                        }}
+                      >
+                        <Text style={styles.secondaryText}>{LF("removeDevice", "Remove this device")}</Text>
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
               {!purchasesReady && !isPro ? (
                 <Pressable style={[styles.primary, { backgroundColor: config.accent, marginTop: 12 }]} onPress={async () => { const n = { ...state, settings: { ...state.settings, previewUnlocked: !preview } }; setPreview(!preview); await persist(n); }}>
                   <Text style={styles.primaryText}>{preview ? "✓ Preview unlocked" : `${L("unlock")} (preview)`}</Text>

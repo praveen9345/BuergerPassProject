@@ -30,12 +30,17 @@ export interface PaywallProps {
   /** User saved a voucher code — caller stores it (never unlocks). */
   onVoucher: (code: string) => void;
   savedVoucher: string | null;
+  /** True when the 5-device limit is reached and this device is not on it. */
+  deviceLimitReached?: boolean;
 }
 
 const STR: Record<string, Record<string, string>> = {
   de: {
     title: "BuergerPass Pro — einmalig",
-    sub: "Alles enthalten, kein Abo, keine weiteren Kosten.",
+    sub: "Alles enthalten, kein Abo, keine weiteren Kosten. Ein Kauf gilt für bis zu 5 Geräte — Handy, Tablet und mehr.",
+    devicesNote: "Ein Kauf, bis zu 5 Geräte. Ein altes Gerät kannst du in den Einstellungen entfernen.",
+    limitReached:
+      "Du nutzt BuergerPass Pro schon auf 5 Geräten. Entferne in den Einstellungen ein altes Gerät, um es hier zu nutzen.",
     buy: "Einmalig kaufen",
     restore: "Kauf wiederherstellen",
     voucherTitle: "Gutschein- / Rabattcode",
@@ -48,7 +53,10 @@ const STR: Record<string, Record<string, string>> = {
   },
   en: {
     title: "BuergerPass Pro — one-time",
-    sub: "Everything included, no subscription, no extra cost.",
+    sub: "Everything included, no subscription, no extra cost. One purchase works on up to 5 devices — phone, tablet and more.",
+    devicesNote: "One purchase, up to 5 devices. You can remove an old device in Settings.",
+    limitReached:
+      "You already use BuergerPass Pro on 5 devices. Remove an old device in Settings to use it on this one.",
     buy: "Buy once",
     restore: "Restore purchase",
     voucherTitle: "Voucher / discount code",
@@ -72,6 +80,8 @@ export function Paywall(props: PaywallProps) {
       <Text style={styles.price}>{props.priceString}</Text>
       {props.launchPriceLabel ? <Text style={styles.launch}>{props.launchPriceLabel}</Text> : null}
       <Text style={styles.sub}>{t.sub}</Text>
+      {props.deviceLimitReached ? <Text style={styles.limit}>{t.limitReached}</Text> : null}
+      <Text style={styles.dim}>{t.devicesNote}</Text>
       {props.features.map((f) => (
         <Text key={f} style={styles.feature}>
           {"✓ "}
@@ -129,4 +139,5 @@ const styles = StyleSheet.create({
   secondaryText: { color: "#141310", fontWeight: "700", fontSize: 15 },
   input: { borderWidth: 1, borderColor: "#e8e0cc", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginTop: 8, color: "#141310" },
   dim: { fontSize: 13, lineHeight: 18, color: "#6f6a5e", marginTop: 8 },
+  limit: { fontSize: 14, lineHeight: 20, color: "#b91c1c", backgroundColor: "#fef2f2", borderRadius: 8, padding: 10, marginTop: 10 },
 });
