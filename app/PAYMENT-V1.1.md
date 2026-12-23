@@ -25,6 +25,39 @@ Android, no IAP. This is for the NEXT version (v1.1) on both platforms.
 - Prices: lifetime €6.99 once; launch €4.99 until 23 Mar 2027, then
   €6.99 (matches the App Store temporary price change).
 
+## 5-device limit (added 2026-12-23, local only — not pushed)
+
+Decided by Nisha: **one purchase = up to 5 devices** (web, Android,
+iOS, same email sign-in), family-friendly, with a simple way to remove
+an old device in Settings — no sudden lockout.
+
+- `shared/src/native/deviceLimit.ts` (new) — `MAX_DEVICES = 5`,
+  `getOrCreateDeviceId()` (stable random id stored in AsyncStorage —
+  no native device-id library is installed and no hardware id is
+  collected), `registerDevice()` (already registered → allowed;
+  fewer than 5 → adds this device; 5 already → NOT allowed until an
+  old device is removed), `removeDevice()`, `getRegisteredDevices()`,
+  `deviceLabel()`. The store is a small `DeviceStore` object so the
+  server can replace the local list without touching the UI; server
+  stubs `fetchDeviceListFromServer()` / `saveDeviceListToServer()`
+  return null today ("no server yet").
+- Gate: `isPro = preview || ((entitled || paidDownload) &&
+  !deviceLimitReached)` in `shared/src/native/Trainer.tsx` — the
+  preview unlock bypasses the limit (test builds only). A 6th device
+  sees the Paywall with a clear German/English limit message, plus
+  the device list in Settings to free a slot; removing a device
+  re-registers this device immediately if a slot is free.
+- `shared/src/native/Paywall.tsx` — "One purchase works on up to 5
+  devices" (DE/EN) and the limit-reached message; `app/lib/purchases.ts`
+  re-exports the device-limit helpers.
+- **Honest limitation: there is NO server yet, so the list lives in
+  AsyncStorage on each device only.** A second phone cannot see the
+  first phone's registration, and reinstalling / clearing app data
+  creates a new device id (a new slot). The limit is therefore
+  enforced on-device only for now and can be bypassed by reinstalling.
+  Real cross-device enforcement needs the server (see "Still missing"
+  below) — do NOT claim it exists.
+
 ## Vouchers / discount codes
 
 App Store promo codes and Google Play promo codes are redeemed **in the
@@ -45,6 +78,14 @@ Console after v1.1 is approved (Apple: 100 codes per version).
    fresh install cannot be detected locally. Proper fix is App Store
    receipt validation (iOS) / Play purchase history (Android) via a
    server — not implemented.
+4. **5-device limit — server enforcement**: the purchase server must
+   store the device list per account email (same email sign-in as the
+   web Stripe purchase), count devices across web + Android + iOS,
+   enforce the 5-device cap, and serve the remove-device action.
+   Until then the limit is on-device only (see the section above) and
+   a reinstall creates a new device id. Also still missing: the web
+   Stripe purchase itself and the email sign-in in the app (the
+   cross-platform unlock is planned, not built).
 
 ### iOS
 - EAS secret `EXPO_PUBLIC_REVENUECAT_IOS_KEY` (RevenueCat iOS API key —
