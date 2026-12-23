@@ -1,0 +1,199 @@
+# ==========================================================
+# BUERGERPASS - AUTOMATIC TESTFLIGHT DEPLOY
+# ==========================================================
+# App: BuergerPass
+# Bundle ID: com.appdesk.einbuergerungstest
+# Apple Team: 8Z24V83N53
+#
+# What this does:
+#   After "BuergerPass iOS Signed IPA Build" finishes
+#   successfully on main, this workflow downloads that
+#   run's BuergerPass-iOS-Signed-IPA artifact and uploads
+#   the .ipa to TestFlight. It is NOT tied to any single
+#   run number: every new successful build deploys itself.
+#
+# Triggers:
+#   1. workflow_run — automatic, when the iOS build
+#      workflow completes with conclusion "success" on
+#      the main branch. NOTE: GitHub only fires a
+#      workflow_run trigger from a workflow file that
+#      is already on the default branch (main), so this
+#      file must be merged to main before the automatic
+#      chain works. Manual runs work before that.
+#   2. workflow_dispatch — manual, for re-uploading an
+#      earlier build. Optional input `run_id`: the
+#      numeric ID of the iOS build run to upload from
+#      (the long number in its Actions URL, NOT the
+#      small run number shown in the Actions list).
+#      Leave it empty to use the latest successful
+#      iOS build run.
+#
+# Required GitHub Secrets (Settings -> Secrets and
+# variables -> Actions; values are NEVER in this file):
+#   APP_STORE_CONNECT_API_KEY_ID   — Key ID from App
+#                                    Store Connect
+#   APP_STORE_CONNECT_ISSUER_ID    — Issuer ID from App
+#                                    Store Connect
+#   APP_STORE_CONNECT_API_KEY      — full text of the
+#                                    AuthKey_*.p8 file
+#   (The signing secrets BUILD_CERTIFICATE_BASE64 etc.
+#   are only needed by the build workflow, not here.)
+#
+# Cross-run artifact download:
+#   actions/download-artifact@v4 can only download
+#   artifacts from the SAME workflow run, so it cannot
+#   fetch the IPA produced by the build workflow. This
+#   file therefore uses dawidd6/action-download-artifact
+#   (v3, node20), which supports `run_id` / searching
+#   another workflow's runs. It uses the built-in
+#   GITHUB_TOKEN, which can read artifacts in the same
+#   (private) repo; if GitHub ever rejects that, use a
+#   PAT with `repo` scope stored as a secret instead.
+#
+# Runner:
+#   macos-26-intel, to match the build workflow
+#   (build-buergerpass-ios.yml). Using the same runner
+#   image keeps the Xcode / toolchain behaviour the
+#   IPA was built with, instead of drifting with
+#   macos-latest.
+#
+# Upload action:
+#   apple-actions/upload-testflight-build@v5, verified
+#   23 Dec 2026 at
+#   https://github.com/Apple-Actions/upload-testflight-build
+#   (README usage shows @v5 with app-path / issuer-id /
+#   api-key-id / api-private-key inputs).
+#   `wait-for-processing: false` is set on purpose:
+#   with the default (true) the action checks TestFlight
+#   "Test Information" (Beta App Description, Feedback
+#   Email, primary locale) BEFORE uploading, and the
+#   upload fails if that is still empty on a first
+#   release. With false, the upload succeeds and
+#   TestFlight processing (usually 10-30 min) is
+#   checked in App Store Connect instead. Fill in Test
+#   Information in App Store Connect, then the default
+#   can be turned back on if wanted.
+# ==========================================================
+
+name: BuergerPass Deploy to TestFlight
+
+on:
+  workflow_run:
+    workflows:
+      - "BuergerPass iOS Signed IPA Build"
+    types:
+      - completed
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "iOS build run ID to upload from (long number in its Actions URL, not the small run number shown in the Actions list). Empty = latest successful build."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  deploy-testflight:
+    # Only deploy a build that actually succeeded.
+    # workflow_dispatch runs are not gated here; the
+    # download step below only looks for a successful
+    # build run when no run_id is given.
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch'
+        || github.event.workflow_run.conclusion == 'success' }}
+    name: Deploy IPA to TestFlight
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+
+    env:
+      CI: "1"
+      IOS_BUNDLE_IDENTIFIER: ${{ secrets.IOS_BUNDLE_IDENTIFIER }}
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      # 1. Work out which build run to upload from.
+      #    workflow_run  -> the run that just finished
+      #    manual + id   -> the run the user named
+      #    manual, empty -> latest successful build run
+      #    (handled by the second download step below)
+      - name: Resolve source build run
+        id: source-run
+        run: |
+          set -euo pipefail
+
+          RUN_ID=""
+
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            RUN_ID="${{ github.event.workflow_run.id }}"
+          elif [ -n "${{ inputs.run_id }}" ]; then
+            RUN_ID="${{ inputs.run_id }}"
+          fi
+
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "Source build run ID: ${RUN_ID:-<latest successful>}"
+
+      # 2a. Download the IPA artifact from a specific run.
+      #     (workflow_run trigger, or manual with run_id)
+      - name: Download IPA artifact from build run
+        if: steps.source-run.outputs.run_id != ''
+        uses: dawidd6/action-download-artifact@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          workflow: build-buergerpass-ios.yml
+          run_id: ${{ steps.source-run.outputs.run_id }}
+          name: BuergerPass-iOS-Signed-IPA
+          path: ipa
+
+      # 2b. Download the IPA artifact from the latest
+      #     successful build run (manual, no run_id given).
+      - name: Download IPA artifact from latest successful build
+        if: steps.source-run.outputs.run_id == ''
+        uses: dawidd6/action-download-artifact@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          workflow: build-buergerpass-ios.yml
+          workflow_conclusion: success
+          name: BuergerPass-iOS-Signed-IPA
+          path: ipa
+
+      # 3. Check exactly one .ipa was downloaded.
+      - name: Verify IPA
+        id: ipa
+        run: |
+          set -euo pipefail
+
+          echo "Downloaded files:"
+          find ipa -type f | sort
+
+          IPA_COUNT=$(find ipa -type f -name "*.ipa" | wc -l | tr -d ' ')
+
+          if [ "$IPA_COUNT" != "1" ]; then
+            echo "::error::Expected exactly 1 .ipa file, found $IPA_COUNT."
+            exit 1
+          fi
+
+          IPA_PATH=$(find ipa -type f -name "*.ipa" | head -n 1)
+
+          echo "ipa_path=$IPA_PATH" >> "$GITHUB_OUTPUT"
+          echo "IPA: $IPA_PATH"
+          ls -lh "$IPA_PATH"
+
+      # 4. Upload to TestFlight with the App Store
+      #    Connect API key. No secret value is printed
+      #    or written to a file by this workflow; the
+      #    action receives the .p8 text via its input.
+      - name: Upload IPA to TestFlight
+        uses: apple-actions/upload-testflight-build@v5
+        with:
+          app-path: ${{ steps.ipa.outputs.ipa_path }}
+          issuer-id: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          api-key-id: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          api-private-key: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          wait-for-processing: false
