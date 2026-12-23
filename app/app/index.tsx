@@ -10,8 +10,13 @@
 // Pictures: 43 original redrawn images (apps/german/app/pictures.ts) — the
 // 13 picture questions per learner now show real in-app images, not a PDF link.
 // Exam questions stay German-only; UI is DE/EN/UK/AR/TR/RU (Arabic RTL).
+import { useEffect } from "react";
 import { Trainer, type TrainerConfig } from "@app-desk/shared/src/native/Trainer";
 import { ErrorBoundary } from "@app-desk/shared/src/native/ErrorBoundary";
+// v1.1 payment (free download + lifetime IAP, iOS + Android): configure
+// RevenueCat on start. No-op when no API key is set (see lib/purchases).
+// v1.0 stays a paid download and is NOT touched by this.
+import { initPurchases } from "../lib/purchases";
 import bankData from "../assets/bank.json";
 import contentData from "../assets/content.json";
 import explanationsData from "../assets/explanations.json";
@@ -113,6 +118,7 @@ const config: TrainerConfig = {
   freeMocks: 1,
   freeMockPerDay: true,
   priceLabel: "€4.99 launch · €6.99 one-time",
+  launchPriceLabel: "€4.99 launch · until 23 Mar 2027",
   entitlementId: "lifetime",
   languages: content.langs,
   defaultLang: "de",
@@ -140,6 +146,12 @@ const config: TrainerConfig = {
 };
 
 export default function GermanApp() {
+  // v1.1 payment: configure RevenueCat once on start (iOS + Android).
+  // Safe when unconfigured — Trainer falls back to the preview unlock.
+  useEffect(() => {
+    initPurchases().catch(() => undefined);
+  }, []);
+
   return (
     <ErrorBoundary accent="#c8102e">
       <Trainer config={config} />
