@@ -115,6 +115,39 @@ jobs:
           npx expo install --fix --npm
 
       # ========================================
+      # 7b. PIN reanimated + worklets TO SDK 58
+      # ========================================
+      # Root cause of Runs #8-#11 (Gradle
+      # :expo-modules-core:buildCMakeRelWithDebInfo failed):
+      # the workflow deletes the lockfile, so a fresh
+      # `npm install` resolves two unbounded ranges to
+      # the newest releases:
+      #  * expo-modules-core's OPTIONAL peer
+      #    "react-native-worklets": ">=0.13.0" resolves
+      #    to worklets 0.15.0, and
+      #  * expo-router / react-native-drawer-layout pull
+      #    react-native-reanimated (peer "*") as 4.9.0,
+      #    whose own peer is worklets "0.15.x".
+      # Worklets 0.15's StableApi.h #errors unless the
+      # C++ macro WORKLETS_STABLE_API_TARGET is defined,
+      # and expo-modules-core 58.x never defines it — so
+      # the native build fails. Expo SDK 58 pins the
+      # matched pair reanimated 4.7.1 + worklets 0.13.3
+      # (reanimated 4.7.1's peer is worklets "0.13.x";
+      # worklets 0.13.3's StableApi.h has no such
+      # requirement). Both are pinned in app/package.json
+      # (exact deps + npm overrides) and re-pinned here
+      # so a stale lockfile / --fix can never drift them
+      # back to 4.9/0.15. No WORKLETS_STABLE_API_TARGET
+      # define is needed once the versions are pinned.
+      # This step must stay BEFORE prebuild.
+      - name: Pin reanimated and worklets to SDK 58 versions
+        run: |
+          npx expo install react-native-reanimated@4.7.1 react-native-worklets@0.13.3 --npm
+
+          node -e "const r=require('react-native-reanimated/package.json').version; const w=require('react-native-worklets/package.json').version; console.log('react-native-reanimated', r, '| react-native-worklets', w); if (r !== '4.7.1' || w !== '0.13.3') { throw new Error('Unexpected versions — expected reanimated 4.7.1 + worklets 0.13.3 (Expo SDK 58 pins)'); }"
+
+      # ========================================
       # 8. FIX APP.JSON SPLASH CONFIGURATION
       # ========================================
 
@@ -301,7 +334,7 @@ jobs:
         if: failure()
         run: |
           echo "Installed package versions:"
-          npm ls expo react react-dom react-native --depth=0 || true
+          npm ls expo react react-dom react-native react-native-worklets react-native-reanimated --depth=0 || true
 
           echo "Git changes:"
           git status --short || true
