@@ -10,7 +10,16 @@ import { drawMock, readiness, shuffle } from "../exam";
 import { canAccessQuestion, canStartMock } from "../paywall";
 import type { Question } from "../types";
 import { Store, type AppState, emptyState } from "./storage";
-import { checkEntitlement, purchasePackage } from "./purchases";
+import {
+  checkEntitlement,
+  detectPaidDownloadUnlock,
+  getLifetimeOffering,
+  getVoucherCode,
+  purchasePackage,
+  restorePurchases,
+  saveVoucherCode,
+} from "./purchases";
+import { Paywall } from "./Paywall";
 import { Quiz, type QuizQuestion, type QuizResult } from "./Quiz";
 import { FlyHere } from "./FlyHere";
 import { CitizenshipCheck } from "./CitizenshipCheck";
@@ -36,6 +45,8 @@ export interface TrainerConfig {
   freeQuestions: number;
   freeMocks: number;
   priceLabel: string;
+  /** Launch-price badge on the paywall, e.g. "€4.99 launch · until 23 Mar 2027". Omit to hide. */
+  launchPriceLabel?: string;
   entitlementId: string;
   languages: { code: string; label: string; rtl?: boolean }[];
   defaultLang: string;
@@ -103,6 +114,12 @@ export function Trainer({ config }: { config: TrainerConfig }) {
   const [entitled, setEntitled] = useState(false);
   const [preview, setPreview] = useState(false);
   const [purchasesReady, setPurchasesReady] = useState(false);
+  /** v1.0 paid-download buyer (iOS / Android) — stays unlocked in v1.1. */
+  const [paidDownload, setPaidDownload] = useState(false);
+  /** Real store price of the lifetime package, when RevenueCat is set up. */
+  const [priceString, setPriceString] = useState("");
+  const [purchaseBusy, setPurchaseBusy] = useState(false);
+  const [savedVoucher, setSavedVoucher] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
@@ -121,7 +138,11 @@ export function Trainer({ config }: { config: TrainerConfig }) {
   // raw keys like "loading" in a few places for exactly this reason.
   const LF = (k: string, fb: string) => labels[k] ?? EN_FALLBACK[k] ?? fb;
   const rtl = config.languages.find((l) => l.code === lang)?.rtl ?? false;
-  const isPro = entitled || preview;
+  // v1.1 gate: full app = RevenueCat "lifetime" entitlement OR the
+  // clearly-labelled preview unlock OR a v1.0 paid download. The paid
+  // download path must NOT break v1.0 behaviour: v1.0 buyers already
+  // paid €6.99, so they are never asked to pay again in v1.1.
+  const isPro = entitled || preview || paidDownload;
 
   useEffect(() => {
     (async () => {
@@ -139,6 +160,12 @@ export function Trainer({ config }: { config: TrainerConfig }) {
         const ent = await checkEntitlement(config.entitlementId);
         setEntitled(ent.entitled);
         setPurchasesReady(ent.configured);
+        // v1.0 paid-download grandfathering (iOS + Android): a device
+        // that already has saved app state was a paid install.
+        setPaidDownload(await detectPaidDownloadUnlock(config.storageKey));
+        const offering = await getLifetimeOffering(config.entitlementId);
+        if (offering?.priceString) setPriceString(offering.priceString);
+        setSavedVoucher(await getVoucherCode());
       } catch {
         // Start clean rather than stuck: empty state + defaults.
       } finally {
@@ -621,17 +648,45 @@ export function Trainer({ config }: { config: TrainerConfig }) {
             ) : null}
             <Text style={styles.section}>{isPro ? L("pro") : L("free")}</Text>
             <View style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]}>
-              <Text style={styles.cardTitle}>{config.priceLabel}</Text>
-              <Text style={styles.dim}>{L("proFeatures")}</Text>
-              {purchasesReady ? (
-                <Pressable style={[styles.primary, { backgroundColor: config.accent, marginTop: 12 }]} onPress={async () => { const ok = await purchasePackage(config.entitlementId); if (ok) setEntitled(true); }}>
-                  <Text style={styles.primaryText}>{L("unlock")}</Text>
-                </Pressable>
+              {isPro ? (
+                <View>
+                  <Text style={styles.cardTitle}>
+                    {paidDownload && !entitled ? `✓ ${L("pro")} — ${LF("paidDownload", "paid download, unlocked")}` : `✓ ${L("pro")}`}
+                  </Text>
+                  <Text style={styles.dim}>{L("proFeatures")}</Text>
+                  <Pressable
+                    style={[styles.primary, { backgroundColor: config.accent, marginTop: 12 }]}
+                    onPress={async () => { const ok = await restorePurchases(config.entitlementId); if (ok) setEntitled(true); }}
+                  >
+                    <Text style={styles.primaryText}>{LF("restore", "Restore purchase")}</Text>
+                  </Pressable>
+                </View>
               ) : (
+                <Paywall
+                  lang={lang}
+                  priceString={priceString || config.priceLabel}
+                  launchPriceLabel={config.launchPriceLabel}
+                  features={Array.isArray(labels.proFeatures) ? (labels.proFeatures as string[]) : [String(L("proFeatures"))]}
+                  accent={config.accent}
+                  purchasesReady={purchasesReady}
+                  busy={purchaseBusy}
+                  onPurchase={async () => {
+                    setPurchaseBusy(true);
+                    try { const ok = await purchasePackage(config.entitlementId); if (ok) setEntitled(true); } finally { setPurchaseBusy(false); }
+                  }}
+                  onRestore={async () => {
+                    setPurchaseBusy(true);
+                    try { const ok = await restorePurchases(config.entitlementId); if (ok) setEntitled(true); } finally { setPurchaseBusy(false); }
+                  }}
+                  onVoucher={async (code) => { const clean = await saveVoucherCode(code); setSavedVoucher(clean || null); }}
+                  savedVoucher={savedVoucher}
+                />
+              )}
+              {!purchasesReady && !isPro ? (
                 <Pressable style={[styles.primary, { backgroundColor: config.accent, marginTop: 12 }]} onPress={async () => { const n = { ...state, settings: { ...state.settings, previewUnlocked: !preview } }; setPreview(!preview); await persist(n); }}>
                   <Text style={styles.primaryText}>{preview ? "✓ Preview unlocked" : `${L("unlock")} (preview)`}</Text>
                 </Pressable>
-              )}
+              ) : null}
               <Text style={[styles.dim, { marginTop: 8 }]}>{L("previewNote")}</Text>
             </View>
             <Text style={styles.section}>{L("reset")}</Text>
