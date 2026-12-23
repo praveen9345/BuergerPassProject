@@ -74,3 +74,14 @@ export async function isPaidDownloadBuyer(): Promise<boolean> {
 
 export { getVoucherCode, saveVoucherCode };
 export { configurePurchases };
+
+/** 5-device limit (see shared/src/native/deviceLimit.ts). */
+export {
+  MAX_DEVICES,
+  deviceLabel,
+  getOrCreateDeviceId,
+  getRegisteredDevices,
+  registerDevice,
+  removeDevice,
+} from "@app-desk/shared/src/native/deviceLimit";
+export type { DeviceCheck, RegisteredDevice } from "@app-desk/shared/src/native/deviceLimit";
