@@ -6,7 +6,7 @@
         "foregroundImage": "./assets/adaptive-icon.png"
       },
       "package": "com.appdesk.einbuergerungstest",
-      "versionCode": 3
+      "versionCode": 4
     },
     "extra": {
       "eas": {
@@ -18,7 +18,7 @@
       "priceEurFull": 6.99
     },
     "ios": {
-      "buildNumber": "3",
+      "buildNumber": "4",
       "bundleIdentifier": "com.appdesk.einbuergerungstest",
       "supportsTablet": true
     },
