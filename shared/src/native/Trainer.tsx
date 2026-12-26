@@ -686,7 +686,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
                   <Text style={styles.dim}>{L("proFeatures")}</Text>
                   <Pressable
                     style={[styles.primary, { backgroundColor: config.accent, marginTop: 12 }]}
-                    onPress={async () => { const ok = await restorePurchases(config.entitlementId); if (ok) { setEntitled(true); const check = await registerDevice(); setDevices(check.devices); setThisDeviceId(check.thisDeviceId); setDeviceLimitReached(!check.allowed); } }}
+                    onPress={async () => { const result = await restorePurchases(config.entitlementId); if (result.ok) { setEntitled(true); const check = await registerDevice(); setDevices(check.devices); setThisDeviceId(check.thisDeviceId); setDeviceLimitReached(!check.allowed); } else if (result.error) { setNotice(result.error); } }}
                   >
                     <Text style={styles.primaryText}>{LF("restore", "Restore purchase")}</Text>
                   </Pressable>
@@ -730,26 +730,30 @@ export function Trainer({ config }: { config: TrainerConfig }) {
                   onPurchase={async () => {
                     setPurchaseBusy(true);
                     try {
-                      const ok = await purchasePackage(config.entitlementId);
-                      if (ok) {
+                      const result = await purchasePackage(config.entitlementId);
+                      if (result.ok) {
                         setEntitled(true);
                         const check = await registerDevice();
                         setDevices(check.devices);
                         setThisDeviceId(check.thisDeviceId);
                         setDeviceLimitReached(!check.allowed);
+                      } else if (result.error) {
+                        setNotice(result.error);
                       }
                     } finally { setPurchaseBusy(false); }
                   }}
                   onRestore={async () => {
                     setPurchaseBusy(true);
                     try {
-                      const ok = await restorePurchases(config.entitlementId);
-                      if (ok) {
+                      const result = await restorePurchases(config.entitlementId);
+                      if (result.ok) {
                         setEntitled(true);
                         const check = await registerDevice();
                         setDevices(check.devices);
                         setThisDeviceId(check.thisDeviceId);
                         setDeviceLimitReached(!check.allowed);
+                      } else if (result.error) {
+                        setNotice(result.error);
                       }
                     } finally { setPurchaseBusy(false); }
                   }}
