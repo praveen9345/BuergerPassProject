@@ -49,12 +49,12 @@ export async function isEntitled(): Promise<boolean> {
 
 /** Buy the lifetime package; true only when RevenueCat confirms "lifetime". */
 export async function purchaseLifetime(): Promise<boolean> {
-  return purchasePackage(ENTITLEMENT_ID);
+  return (await purchasePackage(ENTITLEMENT_ID)).ok;
 }
 
 /** Restore a past lifetime purchase (new phone / reinstall). */
 export async function restoreLifetime(): Promise<boolean> {
-  return restorePurchases(ENTITLEMENT_ID);
+  return (await restorePurchases(ENTITLEMENT_ID)).ok;
 }
 
 /** Lifetime offering with the real store price, or null when not set up. */
