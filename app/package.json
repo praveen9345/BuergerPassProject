@@ -10,7 +10,10 @@
     "react-native": "0.88.1",
     "react-native-purchases": "9.6.3",
     "react-native-reanimated": "4.7.1",
-    "react-native-worklets": "0.13.3"
+    "react-native-worklets": "0.13.3",
+    "expo-camera": "~17.0.0",
+    "react-native-qrcode-svg": "^6.3.0",
+    "react-native-svg": "~15.0.0"
   },
   "overrides": {
     "react-native-reanimated": "4.7.1",
