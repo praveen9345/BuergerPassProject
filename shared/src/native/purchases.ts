@@ -122,31 +122,39 @@ export async function getLifetimeOffering(entitlementId: string): Promise<Lifeti
   }
 }
 
-export async function purchasePackage(entitlementId: string): Promise<boolean> {
+export async function purchasePackage(entitlementId: string): Promise<{ ok: boolean; error?: string }> {
   try {
     const Purchases = getPurchases();
-    if (!Purchases) return false;
+    if (!Purchases) return { ok: false, error: "Purchase is not set up in this version yet." };
     const offering = await getLifetimeOffering(entitlementId);
-    if (!offering) return false;
+    if (!offering) return { ok: false, error: "No product found in the store yet — the in-app purchase is still waiting for App Store review. Please try again later." };
     const { customerInfo } = await Purchases.purchasePackage(offering.pkg);
-    return !!customerInfo.entitlements.active[entitlementId];
+    const entitled = !!customerInfo.entitlements.active[entitlementId];
+    return entitled
+      ? { ok: true }
+      : { ok: false, error: "The store did not confirm the purchase. No money was taken — please try again." };
   } catch (e: any) {
     // User cancelled the store sheet: not an error, just no purchase.
-    if (e?.userCancelled) return false;
-    return false;
+    if (e?.userCancelled) return { ok: false };
+    const msg = String(e?.message ?? e ?? "");
+    return { ok: false, error: msg ? `Purchase failed: ${msg}` : "Purchase failed. No money was taken — please try again." };
   }
 }
 
 /** Re-check the store for a past purchase (e.g. new phone, reinstall). */
-export async function restorePurchases(entitlementId: string): Promise<boolean> {
+export async function restorePurchases(entitlementId: string): Promise<{ ok: boolean; error?: string }> {
   try {
     const ok = await configurePurchases();
-    if (!ok) return false;
+    if (!ok) return { ok: false, error: "Purchase is not set up in this version yet." };
     const Purchases = getPurchases();
     const info = await Purchases.restorePurchases();
-    return !!info.entitlements.active[entitlementId];
-  } catch {
-    return false;
+    const entitled = !!info.entitlements.active[entitlementId];
+    return entitled
+      ? { ok: true }
+      : { ok: false, error: "No past purchase was found for this account." };
+  } catch (e: any) {
+    const msg = String(e?.message ?? e ?? "");
+    return { ok: false, error: msg ? `Restore failed: ${msg}` : "Restore failed — please try again." };
   }
 }
 
