@@ -34,6 +34,12 @@ const STR: Record<string, Record<string, string>> = {
     close: "Schließen",
     how: "So geht's: Auf dem zweiten Gerät BuergerPass öffnen, hier „QR-Code scannen“ tippen und den Code auf diesem Gerät scannen. Danach wird der Kauf wiederhergestellt.",
     needSame: "Wichtig: Das zweite Gerät muss mit derselben Apple-ID / demselben Google-Konto angemeldet sein, mit der/dem der Kauf getätigt wurde.",
+    reqTitle: "Was du brauchst",
+    req1: "1. Einmal kaufen: BuergerPass Pro einmal auf dem ersten Gerät kaufen. Ein Kauf, kein Abo.",
+    req2: "2. Gleiches Konto: Jedes weitere Gerät muss mit derselben Apple-ID (iPhone / iPad) oder demselben Google-Konto (Android) angemeldet sein, mit der/dem gekauft wurde.",
+    req3: "3. Bis zu 5 Geräte: Ein Kauf gilt für bis zu 5 Geräte. Das 6. Gerät bleibt gesperrt. Altes Gerät entfernen: Einstellungen → Deine Geräte → altes Gerät entfernen, dann kann ein neues dazu.",
+    req4: "4. Apple und Google getrennt: Ein Kauf im App Store gilt nur auf Apple-Geräten, ein Kauf bei Google Play nur auf Android-Geräten.",
+    req5: "Kein Konto nötig: Kein Konto in der App, keine E-Mail, kein Passwort, keine zweite Zahlung.",
     scanHint: "Kamera auf den QR-Code richten. Nach dem Scan wird der Kauf automatisch wiederhergestellt.",
     restored: "✓ Verbunden — BuergerPass Pro ist auf diesem Gerät freigeschaltet.",
     notRestored: "Kein Kauf gefunden. Bitte melde dich auf diesem Gerät mit derselben Apple-ID / demselben Google-Konto an, mit der/dem gekauft wurde, und tippe dann auf „Kauf wiederherstellen“.",
@@ -48,6 +54,12 @@ const STR: Record<string, Record<string, string>> = {
     close: "Close",
     how: "How it works: open BuergerPass on the second device, tap “Scan QR code” here, and scan the code shown on this device. The purchase is then restored.",
     needSame: "Important: the second device must be signed in with the same Apple ID / Google account that bought the pass.",
+    reqTitle: "What you need",
+    req1: "1. Buy once: buy BuergerPass Pro one time on your first device. One purchase, no subscription.",
+    req2: "2. Same account: every other device must be signed in with the same Apple ID (iPhone / iPad) or the same Google account (Android) that bought it.",
+    req3: "3. Up to 5 devices: one purchase works on up to 5 devices. A 6th device stays locked. Remove an old device: Settings → Your devices → remove the old phone or tablet, then a new one can join.",
+    req4: "4. Apple and Google are separate: a purchase in the App Store works only on Apple devices, a purchase on Google Play only on Android devices.",
+    req5: "No account needed: no account in the app, no email, no password, no second payment.",
     scanHint: "Point the camera at the QR code. After the scan, the purchase is restored automatically.",
     restored: "✓ Connected — BuergerPass Pro is unlocked on this device.",
     notRestored: "No purchase found. Please sign in on this device with the same Apple ID / Google account that bought the pass, then tap “Restore purchase”.",
@@ -105,6 +117,12 @@ export function DeviceConnect(props: DeviceConnectProps) {
       <Text style={styles.section}>{t.title}</Text>
       <Text style={styles.dim}>{t.how}</Text>
       <Text style={styles.dim}>{t.needSame}</Text>
+      <Text style={styles.reqTitle}>{t.reqTitle}</Text>
+      <Text style={styles.req}>{t.req1}</Text>
+      <Text style={styles.req}>{t.req2}</Text>
+      <Text style={styles.req}>{t.req3}</Text>
+      <Text style={styles.req}>{t.req4}</Text>
+      <Text style={styles.req}>{t.req5}</Text>
       <View style={styles.row}>
         <Pressable style={[styles.secondary, { borderColor: props.accent }]} onPress={() => { setMode(mode === "show" ? "none" : "show"); setMsg(""); }}>
           <Text style={styles.secondaryText}>{t.showQr}</Text>
@@ -157,6 +175,8 @@ export function DeviceConnect(props: DeviceConnectProps) {
 
 const styles = StyleSheet.create({
   section: { fontSize: 16, fontWeight: "800", marginTop: 18, marginBottom: 8, color: "#0a2540" },
+  reqTitle: { fontSize: 15, fontWeight: "800", marginTop: 14, color: "#0a2540" },
+  req: { fontSize: 14, color: "#334155", lineHeight: 20, marginTop: 6 },
   dim: { fontSize: 14, color: "#64748b", lineHeight: 20, marginTop: 6 },
   msg: { fontSize: 14, lineHeight: 20, color: "#0a2540", backgroundColor: "#fef3c7", borderRadius: 12, padding: 12, marginTop: 10 },
   row: { flexDirection: "row", gap: 10, marginTop: 10 },
