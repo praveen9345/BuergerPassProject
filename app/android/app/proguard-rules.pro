@@ -14,7 +14,9 @@
 # Add any project specific keep options here:
 
 # Crash hardening (v1.0.1): keep classes loaded by reflection / TurboModules.
-# R8 minify is now OFF for release builds, but these rules stay as defence.
+# R8 minify is ON for release builds (app.json expo-build-properties +
+# gradle.properties); these rules are mirrored in extraProguardRules so
+# they survive `expo prebuild` regeneration in CI.
 -keep class com.revenuecat.purchases.** { *; }
 -keep class com.revenuecat.purchases.react.** { *; }
 -keep class expo.modules.** { *; }

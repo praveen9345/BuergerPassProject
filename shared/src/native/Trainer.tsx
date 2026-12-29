@@ -72,6 +72,10 @@ export interface TrainerConfig {
   chartImage?: any;
   chartEdition?: string;
   explainTemplate?: (q: Question, lang: string) => { explanation: string; translation: string; keyword: string } | null;
+  /** Lazy per-language real explanation lookup (size audit 29 Dec 2026):
+   *  when set, quiz/results explanations resolve through this instead of
+   *  embedding all languages on every bank question. */
+  explanationFor?: (id: string, lang: string) => string | undefined;
   // Killer feature (free acquisition hook, audit 2026-12-21): UAGPrep gets
   // "Can I Fly Here?", BuergerPass gets the "Einbürgerungs-Check". Rendered
   // as its own tab (right after Home) and as a hero card on Home.
@@ -238,7 +242,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
   const accessible = (idx: number) => canAccessQuestion({ id: config.entitlementId, active: isPro }, { freeQuestionCount: config.freeQuestions, freeMockCount: config.freeMocks }, idx);
 
   function toQuiz(q: Question): QuizQuestion {
-    return { id: q.id, topic: q.topic, text: q.text, choices: q.choices, correct: q.correct, explanation: q.explanation, explanationByLang: (q as any).explanationByLang, citation: q.citation, chart: q.chart, picture: (q as any).picture, state: (q as any).state, stemImage: (q as any).stemImage, optionImages: (q as any).optionImages };
+    return { id: q.id, topic: q.topic, text: q.text, choices: q.choices, correct: q.correct, explanation: config.explanationFor?.(q.id, lang) ?? q.explanation, explanationByLang: (q as any).explanationByLang, citation: q.citation, chart: q.chart, picture: (q as any).picture, state: (q as any).state, stemImage: (q as any).stemImage, optionImages: (q as any).optionImages };
   }
 
   function startQuiz(mode: "practice" | "mock" | "flashcards", title: string, questions: Question[]) {
@@ -373,7 +377,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
                 <Text style={styles.qSmall}>{q.text}</Text>
                 <Text style={styles.wrongAns}>✗ {mine ? q.choices[mine.correct ? q.correct : 0] : ""}</Text>
                 <Text style={styles.rightAns}>✓ {q.choices[q.correct]}</Text>
-                {(q.explanationByLang?.[lang] ?? q.explanation) ? <Text style={styles.dim}>{q.explanationByLang?.[lang] ?? q.explanation}</Text> : null}
+                {(config.explanationFor?.(q.id, lang) ?? q.explanationByLang?.[lang] ?? q.explanation) ? <Text style={styles.dim}>{config.explanationFor?.(q.id, lang) ?? q.explanationByLang?.[lang] ?? q.explanation}</Text> : null}
                 {q.citation ? <Text style={styles.cite}>{q.citation}</Text> : null}
               </View>
             );

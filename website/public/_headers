@@ -1,0 +1,6 @@
+# Cloudflare Pages: long immutable cache ONLY for content-hashed assets.
+# HTML revalidates by default so deploys propagate. Do NOT set
+# Content-Encoding here — Cloudflare serves gzip/Brotli automatically.
+# (Size audit 29 Dec 2026, AGENTS.md size-optimization rules.)
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

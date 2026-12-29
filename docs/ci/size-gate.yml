@@ -1,0 +1,27 @@
+# Size gate CI workflow — NOT ACTIVE YET.
+# The GitHub PAT has no `workflow` scope, so this file lives in docs/ci/
+# until it is uploaded to .github/workflows/ via the GitHub web UI
+# (batch with other workflow uploads so Nisha taps once).
+# Budgets: AGENTS.md "Size optimization" (29 Dec 2026).
+name: Size gate (BuergerPass)
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  size:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Unit tests
+        run: npm test
+      - name: Build website
+        working-directory: website
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Size budgets (hard gates fail the job)
+        run: npm run check:size | tee -a "$GITHUB_STEP_SUMMARY"

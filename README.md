@@ -35,7 +35,7 @@ GitHub web upload) before the app/website will build and run fully:
   `website/src/assets/app-icon.webp`
 - `app/assets/icon.png`, `app/assets/adaptive-icon.png`,
   `app/assets/splash.png`
-- `app/assets/pictures/*.png` — 49 original picture images required by
+- `app/assets/pictures/*.webp (768px, size audit 29 Dec 2026)` — 49 original picture images required by
   `app/app/pictures.ts` (flags, coats of arms, maps, ballot papers)
 - Android launcher/splash images under
   `app/android/app/src/main/res/mipmap-*/` (`*.webp`) and
@@ -52,4 +52,4 @@ GitHub web upload) before the app/website will build and run fully:
   explanations for the 100 most-missed questions in
   `website/src/data/explanations.ts`.
 - Native bank: `app/assets/bank.json` (460 questions) and
-  `app/assets/explanations*.json`.
+  `app/assets/expl/<lang>.json` (per language, lazy-loaded).

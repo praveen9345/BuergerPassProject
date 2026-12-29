@@ -2,8 +2,9 @@
   "name": "buergerpass-project",
   "private": true,
   "version": "1.3.0",
-  "description": "BuergerPass — German citizenship test trainer (app + website + shared)",
+  "description": "BuergerPass \u2014 German citizenship test trainer (app + website + shared)",
   "scripts": {
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "check:size": "node scripts/check-size.mjs"
   }
 }

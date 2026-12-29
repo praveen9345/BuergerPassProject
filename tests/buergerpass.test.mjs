@@ -13,11 +13,13 @@ const json = (p) => JSON.parse(read(p));
 const LANGS = ["de", "en", "uk", "ar", "tr", "ru"];
 
 const questions = json("website/src/data/questions.json");
-const explanations6 = json("app/assets/explanations6.json");
 const EXPLANATIONS = {};
+const APP_EXPLANATIONS = {};
 for (const l of LANGS) {
   const perLang = json(`website/src/data/expl/${l}.json`);
   for (const [id, text] of Object.entries(perLang)) (EXPLANATIONS[id] ??= {})[l] = text;
+  const appPerLang = json(`app/assets/expl/${l}.json`);
+  for (const [id, text] of Object.entries(appPerLang)) (APP_EXPLANATIONS[id] ??= {})[l] = text;
 }
 const { GUIDE, resultWindow, centreSearch, BAMF_PAGE_URL } = await import("../website/src/guide.ts");
 const { STR, STATES } = await import("../website/src/i18n.ts");
@@ -59,11 +61,11 @@ test("bank: picture questions exist and native picture map covers them", () => {
 // ---------- 2. Explanations ----------
 test("explanations: 460/460 in all 6 languages (web + app assets agree)", () => {
   assert.equal(Object.keys(EXPLANATIONS).length, 460);
-  assert.equal(Object.keys(explanations6).length, 460);
+  assert.equal(Object.keys(APP_EXPLANATIONS).length, 460);
   for (const q of questions) {
     for (const l of LANGS) {
       assert.ok(EXPLANATIONS[q.id]?.[l]?.trim().length >= 15, `${q.id}/${l}`);
-      assert.equal(explanations6[q.id][l], EXPLANATIONS[q.id][l], `${q.id}/${l} web/app mismatch`);
+      assert.equal(APP_EXPLANATIONS[q.id][l], EXPLANATIONS[q.id][l], `${q.id}/${l} web/app mismatch`);
     }
   }
 });
@@ -264,6 +266,20 @@ test("perf: explanations lazy-loaded per language, not in initial bundle source"
   assert.match(app, /lazy\(\(\) => import\("\.\/ReadyCheck"\)\)/);
   assert.match(app, /lazy\(\(\) => import\("\.\/PictureCoach"\)\)/);
   for (const l of LANGS) assert.ok(fs.statSync(path.join(root, `website/src/data/expl/${l}.json`)).size < 120_000, l);
+  // App: explanations lazy per language too, no all-language bundle import.
+  const idx = read("app/app/index.tsx");
+  assert.doesNotMatch(idx, /explanations6|assets\/explanations\.json/);
+  assert.match(read("app/lib/explanations.ts"), /require\("\.\.\/assets\/expl\/de\.json"\)/);
+  // Picture images: WebP, each within the 250 kB hard budget (AGENTS.md).
+  const pics = fs.readdirSync(path.join(root, "app/assets/pictures"));
+  assert.ok(pics.length >= 43 && pics.every((f) => f.endsWith(".webp")), pics.join(","));
+  for (const f of pics) assert.ok(fs.statSync(path.join(root, "app/assets/pictures", f)).size <= 250_000, f);
+  // Android release size config locked in app.json (survives prebuild).
+  const appJson = json("app/app.json");
+  const bp = appJson.expo.plugins.find((pl) => Array.isArray(pl) && pl[0] === "expo-build-properties");
+  assert.equal(bp[1].android.enableMinifyInReleaseBuilds, true);
+  assert.equal(bp[1].android.enableShrinkResourcesInReleaseBuilds, true);
+  assert.deepEqual(bp[1].android.buildArchs, ["armeabi-v7a", "arm64-v8a"]);
 });
 test("perf: initial JS bundle budget (when dist is built)", () => {
   const distAssets = path.join(root, "website/dist/assets");

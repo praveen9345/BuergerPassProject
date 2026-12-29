@@ -5,7 +5,8 @@
 // Pricing (audit): €4.99 launch · €6.99 one-time. Free: all questions + 1 mock/day.
 // Explanations: REAL explanations for ALL 460 questions in 6 languages
 // (100 most-missed Dec 2026 + remaining 360 completed 29 Dec 2026,
-// assets/explanations6.json). Exam questions stay German-only.
+// assets/expl/<lang>.json, loaded lazily per language). Exam questions
+// stay German-only.
 // Pictures: 43 original redrawn images (apps/german/app/pictures.ts) — the
 // 13 picture questions per learner now show real in-app images, not a PDF link.
 // Exam questions stay German-only; UI is DE/EN/UK/AR/TR/RU (Arabic RTL).
@@ -18,8 +19,7 @@ import { ErrorBoundary } from "@app-desk/shared/src/native/ErrorBoundary";
 import { initPurchases } from "../lib/purchases";
 import bankData from "../assets/bank.json";
 import contentData from "../assets/content.json";
-import explanationsData from "../assets/explanations.json";
-import explanations6Data from "../assets/explanations6.json";
+import { explanationFor } from "../lib/explanations";
 import { PICTURES } from "./pictures";
 
 const TOPIC_LABELS: Record<string, string> = {
@@ -31,8 +31,6 @@ const TOPIC_LABELS: Record<string, string> = {
 const TOPIC_WEIGHTS: Record<string, number> = { Demokratie: 15, Geschichte: 9, Gesellschaft: 6, Bundesland: 3 };
 
 const rawBank = (bankData as any).questions;
-const explanations = explanationsData as Record<string, string>;
-const explanations6 = explanations6Data as Record<string, Record<string, string>>;
 const bank = rawBank.map((q: any) => ({
   id: q.id,
   topic: TOPIC_LABELS[q.topic] ?? q.topic,
@@ -42,8 +40,9 @@ const bank = rawBank.map((q: any) => ({
   chart: q.picture,
   picture: q.picture,
   state: q.state,
-  explanation: explanations6[q.id]?.de ?? explanations[q.id] ?? "",
-  explanationByLang: explanations6[q.id],
+  // Real explanation is resolved lazily per help language via
+  // config.explanationFor (only that language is parsed; offline).
+  explanation: "",
   citation: "BAMF-Fragenkatalog, Stand 07.05.2025",
   stemImage: PICTURES[q.id]?.stem,
   optionImages: PICTURES[q.id]?.options,
@@ -127,12 +126,13 @@ const config: TrainerConfig = {
   disclaimer: "Nicht mit dem BAMF verbunden. Kein offizielles Angebot. Fragenkatalog Stand 07.05.2025. Erklärungen in 6 Sprachen.",
   killer: { label: "Einbürgerungs-Check", icon: "✓", kind: "check", sub: "Kann ich jetzt den Antrag stellen — und was fehlt mir noch? Kostenlos." },
   killerShort: "Check",
-  logoImage: require("../assets/icon.png"),
+  logoImage: require("../assets/logo.webp"),
   stateTopic: "Bundesland",
+  explanationFor,
   explainTemplate: (q, lang) => {
-    // Real explanation already on the question — the Trainer shows it via
-    // q.explanation. Only fall back to the template if it is missing.
-    if (q.explanation) return null;
+    // Real explanation exists for every question/language — the Trainer
+    // shows it via config.explanationFor. Template only if truly missing.
+    if (explanationFor(q.id, lang)) return null;
     const correct = q.choices[q.correct];
     const tpl = EXPLAIN_TEMPLATES[lang] ?? EXPLAIN_TEMPLATES.en;
     const keyword = correct.replace(/[.,;:!?()"]/g, "").split(/\s+/).slice(0, 3).join(" ");
