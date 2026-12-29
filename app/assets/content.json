@@ -107,7 +107,7 @@
    "proTitle": "Einmal zahlen, für immer lernen",
    "proSub": "Kostenlos: 20 Fragen + 1 Prüfungssimulation. Lifetime schaltet alles frei – keine Werbung, kein Abo.",
    "freeTier": "Kostenlos",
-   "lifetime": "Lifetime · 9,99 € einmalig",
+   "lifetime": "Lifetime · 6,99 € einmalig",
    "freeFeatures": [
     "20 Fragen üben",
     "1 Prüfungssimulation (33/60)",
@@ -119,7 +119,7 @@
     "Unbegrenzte Simulationen & Fehlertraining",
     "Offline, keine Werbung, kein Abo"
    ],
-   "unlock": "Lifetime freischalten – 9,99 € (Vorschau, hier kostenlos)",
+   "unlock": "Lifetime freischalten – 6,99 € (Vorschau, hier kostenlos)",
    "continueFree": "Kostenlos weiter üben",
    "proNote": "Vorschau: Die Bezahlung startet mit der App-Store-Version (StoreKit). Freischalten ist hier zum Testen kostenlos.",
    "usedOf": "genutzt",
@@ -233,7 +233,7 @@
    "proTitle": "Pay once, learn forever",
    "proSub": "Free: 20 questions + 1 mock exam. Lifetime unlocks everything – no ads, no subscription.",
    "freeTier": "Free",
-   "lifetime": "Lifetime · €9.99 once",
+   "lifetime": "Lifetime · €6.99 once",
    "freeFeatures": [
     "Practise 20 questions",
     "1 mock exam (33/60)",
@@ -245,7 +245,7 @@
     "Unlimited mocks & mistake drill",
     "Offline, no ads, no subscription"
    ],
-   "unlock": "Unlock Lifetime – €9.99 (preview, free here)",
+   "unlock": "Unlock Lifetime – €6.99 (preview, free here)",
    "continueFree": "Keep practising free",
    "proNote": "Preview: payment starts with the App Store version (StoreKit). Unlocking here is free for testing.",
    "usedOf": "used",
@@ -359,7 +359,7 @@
    "proTitle": "Заплатити раз – вчитися завжди",
    "proSub": "Безкоштовно: 20 питань + 1 пробний іспит. Lifetime відкриває все – без реклами, без підписки.",
    "freeTier": "Безкоштовно",
-   "lifetime": "Lifetime · 9,99 € один раз",
+   "lifetime": "Lifetime · 6,99 € один раз",
    "freeFeatures": [
     "Тренувати 20 питань",
     "1 пробний іспит (33/60)",
@@ -371,7 +371,7 @@
     "Безлімітні пробні іспити та робота над помилками",
     "Офлайн, без реклами, без підписки"
    ],
-   "unlock": "Відкрити Lifetime – 9,99 € (попередній перегляд, тут безкоштовно)",
+   "unlock": "Відкрити Lifetime – 6,99 € (попередній перегляд, тут безкоштовно)",
    "continueFree": "Тренуватися безкоштовно далі",
    "proNote": "Попередній перегляд: оплата почнеться з версії в App Store (StoreKit). Відкриття тут безкоштовне для тестування.",
    "usedOf": "використано",
@@ -485,7 +485,7 @@
    "proTitle": "ادفع مرة واحدة، تعلّم للأبد",
    "proSub": "مجاني: 20 سؤالاً + امتحان تجريبي واحد. Lifetime يفتح كل شيء – بدون إعلانات، بدون اشتراك.",
    "freeTier": "مجاني",
-   "lifetime": "Lifetime · 9,99 € مرة واحدة",
+   "lifetime": "Lifetime · 6,99 € مرة واحدة",
    "freeFeatures": [
     "التدرّب على 20 سؤالاً",
     "امتحان تجريبي واحد (33/60)",
@@ -497,7 +497,7 @@
     "امتحانات تجريبية وتدرّب على الأخطاء بلا حدود",
     "دون اتصال، بدون إعلانات، بدون اشتراك"
    ],
-   "unlock": "فتح Lifetime – 9,99 € (معاينة، مجاني هنا)",
+   "unlock": "فتح Lifetime – 6,99 € (معاينة، مجاني هنا)",
    "continueFree": "متابعة التدرّب مجاناً",
    "proNote": "معاينة: يبدأ الدفع مع نسخة App Store (StoreKit). الفتح هنا مجاني للاختبار.",
    "usedOf": "مستخدم",
@@ -611,7 +611,7 @@
    "proTitle": "Bir kez öde, ömür boyu öğren",
    "proSub": "Ücretsiz: 20 soru + 1 deneme sınavı. Lifetime her şeyi açar – reklamsız, aboneliksiz.",
    "freeTier": "Ücretsiz",
-   "lifetime": "Lifetime · bir kez 9,99 €",
+   "lifetime": "Lifetime · bir kez 6,99 €",
    "freeFeatures": [
     "20 soru çalış",
     "1 deneme sınavı (33/60)",
@@ -623,7 +623,7 @@
     "Sınırsız deneme ve hata çalışması",
     "Çevrimdışı, reklamsız, aboneliksiz"
    ],
-   "unlock": "Lifetime aç – 9,99 € (önizleme, burada ücretsiz)",
+   "unlock": "Lifetime aç – 6,99 € (önizleme, burada ücretsiz)",
    "continueFree": "Ücretsiz çalışmaya devam et",
    "proNote": "Önizleme: ödeme App Store sürümüyle başlar (StoreKit). Burada açmak test için ücretsiz.",
    "usedOf": "kullanıldı",
@@ -737,7 +737,7 @@
    "proTitle": "Заплатить раз – учиться всегда",
    "proSub": "Бесплатно: 20 вопросов + 1 пробный экзамен. Lifetime открывает всё – без рекламы, без подписки.",
    "freeTier": "Бесплатно",
-   "lifetime": "Lifetime · 9,99 € один раз",
+   "lifetime": "Lifetime · 6,99 € один раз",
    "freeFeatures": [
     "Тренировать 20 вопросов",
     "1 пробный экзамен (33/60)",
@@ -749,7 +749,7 @@
     "Безлимитные пробные экзамены и работа над ошибками",
     "Офлайн, без рекламы, без подписки"
    ],
-   "unlock": "Открыть Lifetime – 9,99 € (предпросмотр, здесь бесплатно)",
+   "unlock": "Открыть Lifetime – 6,99 € (предпросмотр, здесь бесплатно)",
    "continueFree": "Тренироваться бесплатно дальше",
    "proNote": "Предпросмотр: оплата начнётся с версии в App Store (StoreKit). Открытие здесь бесплатно для тестирования.",
    "usedOf": "использовано",

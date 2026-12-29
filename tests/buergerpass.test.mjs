@@ -252,6 +252,17 @@ test("pricing: EUR 4.99 launch / 6.99 full consistent app + website + store text
   assert.equal(appJson.expo.version, "1.3.1");
   assert.equal(appJson.expo.ios.buildNumber, "9");
   assert.equal(appJson.expo.android.versionCode, 9);
+  // Regression (Sauce v1.3.1): no user-facing €9.99 anywhere; regular is €6.99.
+  const content = json("app/assets/content.json");
+  for (const l of LANGS) {
+    assert.match(content.str[l].lifetime, /6[.,]99/, l);
+    assert.doesNotMatch(content.str[l].lifetime + content.str[l].unlock, /9[.,]99/, l);
+    assert.match(STR[l].lifetime, /6,99|6\.99/, l);
+    assert.doesNotMatch(STR[l].lifetime + STR[l].unlock, /9[.,]99/, l);
+  }
+  assert.doesNotMatch(read("app/assets/content.json"), /9[.,]99/);
+  assert.doesNotMatch(read("website/src/i18n.ts"), /9[.,]99/);
+  assert.match(read("app/app/index.tsx"), /€4\.99 launch · until 23 Mar 2027/);
   const listing = read("APP-STORE-LISTING.md");
   assert.match(listing, /€4\.99/);
   assert.match(listing, /23 Mar 2027/);
