@@ -257,11 +257,11 @@ const styles = StyleSheet.create({
   section: { fontSize: 16, fontWeight: "800", marginTop: 18, marginBottom: 8, color: "#0a2540" },
   reqTitle: { fontSize: 15, fontWeight: "800", marginTop: 14, color: "#0a2540" },
   req: { fontSize: 14, color: "#334155", lineHeight: 20, marginTop: 6 },
-  dim: { fontSize: 14, color: "#64748b", lineHeight: 20, marginTop: 6 },
+  dim: { fontSize: 14, color: "#4b5563", lineHeight: 20, marginTop: 6 },
   msg: { fontSize: 14, lineHeight: 20, color: "#0a2540", backgroundColor: "#fef3c7", borderRadius: 12, padding: 12, marginTop: 10 },
   row: { flexDirection: "row", gap: 10, marginTop: 10 },
   secondary: { minHeight: 52, justifyContent: "center", paddingHorizontal: 18, paddingVertical: 14, borderRadius: 26, alignItems: "center", marginTop: 10, borderWidth: 2, backgroundColor: "#fff", flex: 1 },
-  secondaryText: { fontSize: 15, fontWeight: "800" },
+  secondaryText: { color: "#141310", fontSize: 15, fontWeight: "800" },
   qrBox: { alignItems: "center", marginTop: 14, padding: 16, borderWidth: 1, borderColor: "#e8e0cc", borderRadius: 16, backgroundColor: "#fff" },
   camera: { width: 260, height: 260, borderRadius: 12, overflow: "hidden" },
 });

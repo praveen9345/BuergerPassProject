@@ -5,11 +5,9 @@
 // Progress, mocks, bookmarks and the Lifetime preview unlock therefore work
 // offline and per-device; they do not sync across devices.
 //
-// Per-question explanations: real explanations now exist for the 100
-// most-missed questions in all 6 languages (src/data/explanations.ts),
-// shown in QuestionCard. The remaining 360 questions still show only the
-// honest German memory keyword (keywordFor below) — no template is passed
-// off as an explanation.
+// Per-question explanations: real explanations exist for ALL 460
+// questions in all 6 languages (src/data/explanations.ts, completed
+// 29 Dec 2026), shown in QuestionCard, plus the German memory keyword.
 import { BUILD_DATE, CATALOGUE_NOTE, CATALOGUE_STAND } from "./buildInfo";
 
 export type Lang = "de" | "en" | "uk" | "ar" | "tr" | "ru";

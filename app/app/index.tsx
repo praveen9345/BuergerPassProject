@@ -3,10 +3,9 @@
 // files (scripts/export-banks.mjs). Never hand-edit the JSON in assets/.
 // Brand: BuergerPass (short brand, audit 2026-12-21). Original book/roof+sun logo.
 // Pricing (audit): €4.99 launch · €6.99 one-time. Free: all questions + 1 mock/day.
-// Explanations: REAL German explanations for all 460 questions (written
-// Dec 21, 2026 — the old template fallback is only used if one is missing).
-// The app does NOT claim "explanations in 6 languages": explanations are in
-// German (the exam language); the interface is in 6 languages.
+// Explanations: REAL explanations for ALL 460 questions in 6 languages
+// (100 most-missed Dec 2026 + remaining 360 completed 29 Dec 2026,
+// assets/explanations6.json). Exam questions stay German-only.
 // Pictures: 43 original redrawn images (apps/german/app/pictures.ts) — the
 // 13 picture questions per learner now show real in-app images, not a PDF link.
 // Exam questions stay German-only; UI is DE/EN/UK/AR/TR/RU (Arabic RTL).
@@ -20,6 +19,7 @@ import { initPurchases } from "../lib/purchases";
 import bankData from "../assets/bank.json";
 import contentData from "../assets/content.json";
 import explanationsData from "../assets/explanations.json";
+import explanations6Data from "../assets/explanations6.json";
 import { PICTURES } from "./pictures";
 
 const TOPIC_LABELS: Record<string, string> = {
@@ -32,6 +32,7 @@ const TOPIC_WEIGHTS: Record<string, number> = { Demokratie: 15, Geschichte: 9, G
 
 const rawBank = (bankData as any).questions;
 const explanations = explanationsData as Record<string, string>;
+const explanations6 = explanations6Data as Record<string, Record<string, string>>;
 const bank = rawBank.map((q: any) => ({
   id: q.id,
   topic: TOPIC_LABELS[q.topic] ?? q.topic,
@@ -41,7 +42,8 @@ const bank = rawBank.map((q: any) => ({
   chart: q.picture,
   picture: q.picture,
   state: q.state,
-  explanation: explanations[q.id] ?? "",
+  explanation: explanations6[q.id]?.de ?? explanations[q.id] ?? "",
+  explanationByLang: explanations6[q.id],
   citation: "BAMF-Fragenkatalog, Stand 07.05.2025",
   stemImage: PICTURES[q.id]?.stem,
   optionImages: PICTURES[q.id]?.options,
@@ -59,41 +61,38 @@ const EXPLAIN_TEMPLATES: Record<string, (correct: string) => string> = {
   ru: (c) => `Правильный ответ: «${c}». Запомните это для экзамена.`,
 };
 
-// Honest-wording overrides (audit 2026-12-21): the Space UI strings claim
-// "explanations in 6 languages / in your language", which is NOT true —
-// explanations are in German (the exam language) for all 460 questions.
-// The interface itself IS in 6 languages. Override the three keys here so
-// the native app never makes the false claim.
+// Wording overrides: since 29 Dec 2026 explanations really are in
+// 6 languages for all 460 questions, so the claim is now true.
 const HONEST: Record<string, Record<string, string | string[]>> = {
   de: {
-    onboardSub: "Wähle dein Bundesland – daraus kommen 3 deiner 33 Prüfungsfragen. Die Prüfung ist auf Deutsch; Erklärungen gibt es auf Deutsch.",
+    onboardSub: "Wähle dein Bundesland – daraus kommen 3 deiner 33 Prüfungsfragen. Die Prüfung ist auf Deutsch; Erklärungen gibt es in 6 Sprachen.",
     chooseLang: "Hilfe-Sprache (Oberfläche)",
-    proFeatures: ["Alle 310 Fragen + Bildfragen", "Erklärungen auf Deutsch (Prüfungssprache)", "Unbegrenzte Simulationen & Fehlertraining", "Offline, keine Werbung, kein Abo"],
+    proFeatures: ["Alle 310 Fragen + Bildfragen", "Erklärungen für alle 460 Fragen in 6 Sprachen", "Unbegrenzte Simulationen & Fehlertraining", "Offline, keine Werbung, kein Abo"],
   },
   en: {
-    onboardSub: "Pick your Bundesland – 3 of your 33 exam questions come from it. The exam is in German; explanations are in German.",
+    onboardSub: "Pick your Bundesland – 3 of your 33 exam questions come from it. The exam is in German; explanations are in 6 languages.",
     chooseLang: "Help language (interface)",
-    proFeatures: ["All 310 questions + picture questions", "Explanations in German (exam language)", "Unlimited mocks & mistake drill", "Offline, no ads, no subscription"],
+    proFeatures: ["All 310 questions + picture questions", "Explanations for all 460 questions in 6 languages", "Unlimited mocks & mistake drill", "Offline, no ads, no subscription"],
   },
   uk: {
-    onboardSub: "Оберіть свою землю – 3 з 33 питань іспиту саме про неї. Іспит німецькою; пояснення – німецькою.",
+    onboardSub: "Оберіть свою землю – 3 з 33 питань іспиту саме про неї. Іспит німецькою; пояснення – 6 мовами.",
     chooseLang: "Мова допомоги (інтерфейс)",
-    proFeatures: ["Усі 310 питань + питання з картинками", "Пояснення німецькою (мова іспиту)", "Безлімітні пробні іспити та робота над помилками", "Офлайн, без реклами, без підписки"],
+    proFeatures: ["Усі 310 питань + питання з картинками", "Пояснення до всіх 460 питань 6 мовами", "Безлімітні пробні іспити та робота над помилками", "Офлайн, без реклами, без підписки"],
   },
   ar: {
-    onboardSub: "اختر ولايتك – 3 من أسئلة الامتحان الـ33 منها. الامتحان بالألمانية؛ الشرح بالألمانية.",
+    onboardSub: "اختر ولايتك – 3 من أسئلة الامتحان الـ33 منها. الامتحان بالألمانية؛ الشرح بـ6 لغات.",
     chooseLang: "لغة المساعدة (الواجهة)",
-    proFeatures: ["كل الأسئلة الـ310 + أسئلة الصور", "شرح بالألمانية (لغة الامتحان)", "امتحانات تجريبية وتدرّب على الأخطاء بلا حدود", "دون اتصال، بدون إعلانات، بدون اشتراك"],
+    proFeatures: ["كل الأسئلة الـ310 + أسئلة الصور", "شرح لكل الأسئلة الـ460 بـ6 لغات", "امتحانات تجريبية وتدرّب على الأخطاء بلا حدود", "دون اتصال، بدون إعلانات، بدون اشتراك"],
   },
   tr: {
-    onboardSub: "Eyaletini seç – 33 sınav sorusunun 3'ü oradan gelir. Sınav Almanca; açıklamalar Almanca.",
+    onboardSub: "Eyaletini seç – 33 sınav sorusunun 3'ü oradan gelir. Sınav Almanca; açıklamalar 6 dilde.",
     chooseLang: "Yardım dili (arayüz)",
-    proFeatures: ["310 sorunun tamamı + resimli sorular", "Açıklamalar Almanca (sınav dili)", "Sınırsız deneme ve hata çalışması", "Çevrimdışı, reklamsız, aboneliksiz"],
+    proFeatures: ["310 sorunun tamamı + resimli sorular", "460 sorunun tamamına 6 dilde açıklama", "Sınırsız deneme ve hata çalışması", "Çevrimdışı, reklamsız, aboneliksiz"],
   },
   ru: {
-    onboardSub: "Выберите свою землю – 3 из 33 вопросов экзамена именно о ней. Экзамен на немецком; объяснения – на немецком.",
+    onboardSub: "Выберите свою землю – 3 из 33 вопросов экзамена именно о ней. Экзамен на немецком; объяснения – на 6 языках.",
     chooseLang: "Язык помощи (интерфейс)",
-    proFeatures: ["Все 310 вопросов + вопросы с картинками", "Объяснения на немецком (язык экзамена)", "Безлимитные пробные экзамены и работа над ошибками", "Офлайн, без рекламы, без подписки"],
+    proFeatures: ["Все 310 вопросов + вопросы с картинками", "Объяснения ко всем 460 вопросам на 6 языках", "Безлимитные пробные экзамены и работа над ошибками", "Офлайн, без рекламы, без подписки"],
   },
 };
 
@@ -125,7 +124,7 @@ const config: TrainerConfig = {
   labelsFor: (lang: string) => ({ ...(content.str[lang] ?? content.str.de), ...(HONEST[lang] ?? HONEST.de) }),
   topics: ["Demokratie", "Geschichte", "Gesellschaft", "Bundesland"],
   states: content.states,
-  disclaimer: "Nicht mit dem BAMF verbunden. Kein offizielles Angebot. Fragenkatalog Stand 07.05.2025. Erklärungen auf Deutsch (Prüfungssprache).",
+  disclaimer: "Nicht mit dem BAMF verbunden. Kein offizielles Angebot. Fragenkatalog Stand 07.05.2025. Erklärungen in 6 Sprachen.",
   killer: { label: "Einbürgerungs-Check", icon: "✓", kind: "check", sub: "Kann ich jetzt den Antrag stellen — und was fehlt mir noch? Kostenlos." },
   killerShort: "Check",
   logoImage: require("../assets/icon.png"),

@@ -6,7 +6,7 @@
         "foregroundImage": "./assets/adaptive-icon.png"
       },
       "package": "com.appdesk.einbuergerungstest",
-      "versionCode": 7
+      "versionCode": 8
     },
     "extra": {
       "eas": {
@@ -18,7 +18,7 @@
       "priceEurFull": 6.99
     },
     "ios": {
-      "buildNumber": "7",
+      "buildNumber": "8",
       "bundleIdentifier": "com.appdesk.einbuergerungstest",
       "supportsTablet": true
     },
@@ -36,7 +36,7 @@
     "scheme": "buergerpass",
     "slug": "buergerpass",
     "userInterfaceStyle": "automatic",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "web": {
       "bundler": "metro",
       "output": "static"

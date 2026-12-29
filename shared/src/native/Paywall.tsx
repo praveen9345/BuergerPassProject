@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: "800", color: "#141310" },
   price: { fontSize: 28, fontWeight: "800", color: "#141310", marginTop: 6 },
   launch: { fontSize: 14, fontWeight: "700", color: "#c8102e", marginTop: 2 },
-  sub: { fontSize: 14, lineHeight: 20, color: "#6f6a5e", marginTop: 6 },
+  sub: { fontSize: 14, lineHeight: 20, color: "#5b5648", marginTop: 6 },
   feature: { fontSize: 14, lineHeight: 22, color: "#141310", marginTop: 2 },
   section: { fontSize: 14, fontWeight: "800", color: "#141310" },
   primary: { borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 14 },
@@ -138,6 +138,6 @@ const styles = StyleSheet.create({
   secondary: { borderRadius: 12, paddingVertical: 12, alignItems: "center", marginTop: 10, borderWidth: 1, borderColor: "#e8e0cc" },
   secondaryText: { color: "#141310", fontWeight: "700", fontSize: 15 },
   input: { borderWidth: 1, borderColor: "#e8e0cc", borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginTop: 8, color: "#141310" },
-  dim: { fontSize: 13, lineHeight: 18, color: "#6f6a5e", marginTop: 8 },
+  dim: { fontSize: 13, lineHeight: 18, color: "#5b5648", marginTop: 8 },
   limit: { fontSize: 14, lineHeight: 20, color: "#b91c1c", backgroundColor: "#fef2f2", borderRadius: 8, padding: 10, marginTop: 10 },
 });

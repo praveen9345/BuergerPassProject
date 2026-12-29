@@ -32,6 +32,8 @@ import {
 import { Quiz, type QuizQuestion, type QuizResult } from "./Quiz";
 import { FlyHere } from "./FlyHere";
 import { CitizenshipCheck } from "./CitizenshipCheck";
+import { GermanGuide } from "./GermanGuide";
+import { GUIDE, type GuideLang } from "../guide";
 
 export interface ChartSpot { id: string; x: number; y: number; label: string; title: string; detail: string; rule: string }
 export interface TrainerConfig {
@@ -236,7 +238,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
   const accessible = (idx: number) => canAccessQuestion({ id: config.entitlementId, active: isPro }, { freeQuestionCount: config.freeQuestions, freeMockCount: config.freeMocks }, idx);
 
   function toQuiz(q: Question): QuizQuestion {
-    return { id: q.id, topic: q.topic, text: q.text, choices: q.choices, correct: q.correct, explanation: q.explanation, citation: q.citation, chart: q.chart, picture: (q as any).picture, state: (q as any).state, stemImage: (q as any).stemImage, optionImages: (q as any).optionImages };
+    return { id: q.id, topic: q.topic, text: q.text, choices: q.choices, correct: q.correct, explanation: q.explanation, explanationByLang: (q as any).explanationByLang, citation: q.citation, chart: q.chart, picture: (q as any).picture, state: (q as any).state, stemImage: (q as any).stemImage, optionImages: (q as any).optionImages };
   }
 
   function startQuiz(mode: "practice" | "mock" | "flashcards", title: string, questions: Question[]) {
@@ -334,6 +336,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
           timeLimitSec={session.mode === "mock" ? config.examMinutes * 60 : undefined}
           accent={config.accent}
           labels={labels}
+          lang={lang}
           explain={config.explainTemplate ? (q) => config.explainTemplate!(config.bank.find((b) => b.id === q.id)!, lang) : undefined}
           renderExtra={config.chartImage && session.questions[0]?.chart ? () => <Image source={config.chartImage} style={styles.chartImg} resizeMode="contain" /> : undefined}
           onFinish={(r) => finishQuiz(r, session.questions)}
@@ -354,6 +357,14 @@ export function Trainer({ config }: { config: TrainerConfig }) {
           <Text style={styles.bigScore}>{result.correct}/{result.total} · {pct}%</Text>
           <Text style={styles.resultTitle}>{passed ? L("passed") : L("failed")}</Text>
           <Text style={styles.dim}>{L("mockHistory")}: {state.mocks.length} {L("mock")} · {L("accuracy")}: {accuracy}%</Text>
+          {config.states ? (
+            <View style={[styles.card, { backgroundColor: config.surface, borderColor: config.border, marginTop: 16 }]}>
+              <Text style={styles.cardTitle}>{(GUIDE[lang as GuideLang] ?? GUIDE.de).mockLinesTitle}</Text>
+              <Text style={styles.body}>{result.correct >= 15 ? "✓" : "○"} {(GUIDE[lang as GuideLang] ?? GUIDE.de).line15} — {result.correct >= 15 ? (GUIDE[lang as GuideLang] ?? GUIDE.de).line15Reached : (GUIDE[lang as GuideLang] ?? GUIDE.de).lineNotReached}</Text>
+              <Text style={styles.body}>{result.correct >= 17 ? "✓" : "○"} {(GUIDE[lang as GuideLang] ?? GUIDE.de).line17} — {result.correct >= 17 ? (GUIDE[lang as GuideLang] ?? GUIDE.de).line17Reached : (GUIDE[lang as GuideLang] ?? GUIDE.de).lineNotReached}</Text>
+              <Text style={styles.dim}>{(GUIDE[lang as GuideLang] ?? GUIDE.de).readinessTarget}</Text>
+            </View>
+          ) : null}
           <Text style={[styles.section, { marginTop: 20 }]}>{L("reviewMisses")} ({misses.length})</Text>
           {misses.map((q) => {
             const mine = result.answers.find((a) => a.questionId === q.id);
@@ -362,7 +373,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
                 <Text style={styles.qSmall}>{q.text}</Text>
                 <Text style={styles.wrongAns}>✗ {mine ? q.choices[mine.correct ? q.correct : 0] : ""}</Text>
                 <Text style={styles.rightAns}>✓ {q.choices[q.correct]}</Text>
-                {q.explanation ? <Text style={styles.dim}>{q.explanation}</Text> : null}
+                {(q.explanationByLang?.[lang] ?? q.explanation) ? <Text style={styles.dim}>{q.explanationByLang?.[lang] ?? q.explanation}</Text> : null}
                 {q.citation ? <Text style={styles.cite}>{q.citation}</Text> : null}
               </View>
             );
@@ -473,7 +484,8 @@ export function Trainer({ config }: { config: TrainerConfig }) {
               </Pressable>
             ) : null}
             <View style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]}>
-              <Text style={styles.section}>{L("readiness")}</Text>
+              {config.states ? <GermanGuide lang={lang} states={config.states} bundesland={bundesland} accent={config.accent} /> : null}
+            <Text style={styles.section}>{L("readiness")}</Text>
               <Text style={[styles.bigScore, { color: readyPct >= 70 ? "#177245" : config.accent }]}>{readyPct}%</Text>
               <View style={styles.bar}><View style={[styles.barFill, { width: `${readyPct}%`, backgroundColor: readyPct >= 70 ? "#177245" : config.accent }]} /></View>
               <Text style={styles.dim}>{seen} / {config.bank.length} {L("seen")} · {mastered} ✓✓ · {L("mock")}: {bestMock}/{config.examCount}</Text>
@@ -575,7 +587,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
         {tab === "practice" && (
           <View>
             <Text style={styles.hero}>{L("practice")}</Text>
-            <TextInput value={search} onChangeText={setSearch} placeholder={L("search")} style={[styles.input, { backgroundColor: config.surface, borderColor: config.border }]} />
+            <TextInput placeholderTextColor="#5b5648" value={search} onChangeText={setSearch} placeholder={L("search")} style={[styles.input, { backgroundColor: config.surface, borderColor: config.border }]} />
             {/* v1.0.1: search actually searches now. Before, typing did nothing. */}
             {search.trim() ? (
               <View>
@@ -856,7 +868,7 @@ const styles = StyleSheet.create({
   logo: { width: 72, height: 72, borderRadius: 18, marginBottom: 8 },
   logoSmall: { width: 44, height: 44, borderRadius: 12 },
   brandTitle: { fontSize: 19, fontWeight: "800", color: "#0a2540", letterSpacing: 0.2 },
-  brandSub: { fontSize: 12, color: "#64748b", marginTop: 1 },
+  brandSub: { fontSize: 12, color: "#4b5563", marginTop: 1 },
   streakBadge: { backgroundColor: "#fef3c7", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 },
   streakText: { fontSize: 13, fontWeight: "800", color: "#92400e" },
   notice: { marginHorizontal: 16, marginBottom: 8, backgroundColor: "#fef3c7", borderRadius: 12, padding: 12 },
@@ -865,36 +877,36 @@ const styles = StyleSheet.create({
   killerCard: { borderRadius: 16, padding: 16, marginBottom: 12, marginTop: 12, shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3 },
   killerIcon: { fontSize: 28 },
   killerTitle: { color: "#fff", fontSize: 18, fontWeight: "800", marginTop: 4 },
-  killerSub: { color: "#fff", fontSize: 14, lineHeight: 20, opacity: 0.92 },
+  killerSub: { color: "#ffffff", fontSize: 14, lineHeight: 20 },
   hero: { fontSize: 28, fontWeight: "800", marginVertical: 8, lineHeight: 34, color: "#0a2540" },
   section: { fontSize: 16, fontWeight: "800", marginTop: 18, marginBottom: 8, color: "#0a2540" },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 10, shadowColor: "#0a2540", shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   cardTitle: { fontSize: 16, fontWeight: "700", marginBottom: 4, color: "#0a2540" },
-  body: { fontSize: 15, lineHeight: 22, marginBottom: 6 },
-  trap: { fontSize: 14, lineHeight: 20, backgroundColor: "#f1ead9", padding: 8, borderRadius: 8, marginTop: 6 },
-  dim: { fontSize: 14, color: "#64748b", lineHeight: 20 },
-  bigScore: { fontSize: 48, fontWeight: "800" },
-  resultTitle: { fontSize: 22, fontWeight: "800", marginBottom: 8 },
+  body: { color: "#141310", fontSize: 15, lineHeight: 22, marginBottom: 6 },
+  trap: { color: "#141310", fontSize: 14, lineHeight: 20, backgroundColor: "#f1ead9", padding: 8, borderRadius: 8, marginTop: 6 },
+  dim: { fontSize: 14, color: "#4b5563", lineHeight: 20 },
+  bigScore: { color: "#141310", fontSize: 48, fontWeight: "800" },
+  resultTitle: { color: "#141310", fontSize: 22, fontWeight: "800", marginBottom: 8 },
   bar: { height: 8, backgroundColor: "#e2e8f0", borderRadius: 4, overflow: "hidden", marginVertical: 8 },
   barFill: { height: 8, borderRadius: 4 },
   tiles: { flexDirection: "row", gap: 8, marginTop: 12 },
   tile: { flex: 1, borderRadius: 12, padding: 10, alignItems: "center" },
-  tileNum: { fontSize: 22, fontWeight: "800" },
+  tileNum: { color: "#141310", fontSize: 22, fontWeight: "800" },
   // Premium buttons: min 52px tall, full-width, pill radius — same as web.
   primary: { minHeight: 52, justifyContent: "center", paddingHorizontal: 18, paddingVertical: 14, borderRadius: 26, alignItems: "center", marginTop: 12, shadowColor: "#000", shadowOpacity: 0.14, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
   primaryText: { color: "#fff", fontSize: 16, fontWeight: "800" },
   secondary: { minHeight: 52, justifyContent: "center", paddingHorizontal: 18, paddingVertical: 14, borderRadius: 26, alignItems: "center", marginTop: 10, borderWidth: 2, backgroundColor: "#fff" },
-  secondaryText: { fontSize: 16, fontWeight: "800" },
-  input: { borderWidth: 1, borderRadius: 12, padding: 14, fontSize: 16, marginBottom: 12, minHeight: 52 },
+  secondaryText: { color: "#141310", fontSize: 16, fontWeight: "800" },
+  input: { borderWidth: 1, borderColor: "#a89a7a", borderRadius: 12, padding: 14, fontSize: 16, marginBottom: 12, minHeight: 52, color: "#141310", backgroundColor: "#ffffff" },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   pill: { minHeight: 48, justifyContent: "center", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 24, borderWidth: 1, borderColor: "#e3dac6", backgroundColor: "#fff" },
-  pillText: { fontSize: 15, fontWeight: "600" },
+  pillText: { color: "#141310", fontSize: 15, fontWeight: "600" },
   mono: { fontFamily: "monospace", fontSize: 14, marginBottom: 8 },
   chartImg: { width: "100%", height: 260, borderRadius: 12, marginBottom: 8, marginTop: 12 },
-  qSmall: { fontSize: 15, fontWeight: "700", lineHeight: 21, marginBottom: 6 },
+  qSmall: { color: "#141310", fontSize: 15, fontWeight: "700", lineHeight: 21, marginBottom: 6 },
   wrongAns: { color: "#b91c1c", fontSize: 14, marginBottom: 2 },
   rightAns: { color: "#177245", fontSize: 14, marginBottom: 6 },
-  cite: { fontSize: 12, color: "#6f6a5e", fontFamily: "monospace" },
+  cite: { fontSize: 12, color: "#5b5648", fontFamily: "monospace" },
   stepRow: { flexDirection: "row", gap: 12, alignItems: "flex-start", borderWidth: 1, borderRadius: 16, padding: 14, marginBottom: 10 },
   stepNum: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   stepNumText: { color: "#fff", fontSize: 16, fontWeight: "800" },
@@ -906,5 +918,5 @@ const styles = StyleSheet.create({
   tabBtn: { flex: 1, alignItems: "center", minHeight: 52, justifyContent: "flex-start", paddingHorizontal: 1 },
   tabIconWrap: { width: 44, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   tabIcon: { fontSize: 20 },
-  tabLabel: { fontSize: 10, color: "#64748b", marginTop: 2, textAlign: "center" },
+  tabLabel: { fontSize: 10, color: "#4b5563", marginTop: 2, textAlign: "center" },
 });

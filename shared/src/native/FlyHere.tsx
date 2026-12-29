@@ -214,10 +214,10 @@ export function FlyHere({ lang, accent }: { lang: string; accent: string }) {
       <Text style={styles.hero}>{t.title}</Text>
       <Text style={styles.dim}>{t.sub}</Text>
 
-      <TextInput value={place} onChangeText={setPlace} placeholder={t.place} style={styles.input} />
+      <TextInput placeholderTextColor="#5b5648" value={place} onChangeText={setPlace} placeholder={t.place} style={styles.input} />
       <View style={styles.row}>
-        <TextInput value={lat} onChangeText={setLat} placeholder={t.lat} keyboardType="numbers-and-punctuation" style={[styles.input, styles.half]} />
-        <TextInput value={lon} onChangeText={setLon} placeholder={t.lon} keyboardType="numbers-and-punctuation" style={[styles.input, styles.half]} />
+        <TextInput placeholderTextColor="#5b5648" value={lat} onChangeText={setLat} placeholder={t.lat} keyboardType="numbers-and-punctuation" style={[styles.input, styles.half]} />
+        <TextInput placeholderTextColor="#5b5648" value={lon} onChangeText={setLon} placeholder={t.lon} keyboardType="numbers-and-punctuation" style={[styles.input, styles.half]} />
       </View>
 
       <Text style={styles.section}>{t.qAirspace}</Text>
@@ -273,8 +273,8 @@ const styles = StyleSheet.create({
   page: { padding: 16, paddingBottom: 40 },
   hero: { fontSize: 28, fontWeight: "800", marginVertical: 8, lineHeight: 34 },
   section: { fontSize: 16, fontWeight: "800", marginTop: 18, marginBottom: 8 },
-  dim: { fontSize: 14, color: "#6f6a5e", lineHeight: 20 },
-  body: { fontSize: 15, lineHeight: 22 },
+  dim: { fontSize: 14, color: "#5b5648", lineHeight: 20 },
+  body: { color: "#141310", fontSize: 15, lineHeight: 22 },
   input: { borderWidth: 1, borderColor: "#ddd3bd", borderRadius: 12, padding: 12, fontSize: 16, marginBottom: 10, backgroundColor: "#fff" },
   row: { flexDirection: "row", gap: 8 },
   half: { flex: 1 },

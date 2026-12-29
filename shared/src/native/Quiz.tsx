@@ -12,6 +12,7 @@ export interface QuizQuestion {
   choices: string[];
   correct: number;
   explanation?: string;
+  explanationByLang?: Record<string, string>;
   citation?: string;
   chart?: boolean;
   picture?: boolean;
@@ -45,6 +46,7 @@ interface QuizProps {
   accent: string;
   labels: Record<string, string>;
   renderExtra?: (q: QuizQuestion) => React.ReactNode;
+  lang?: string;
   explain?: (q: QuizQuestion) => { explanation: string; translation: string; keyword: string } | null;
   onFinish: (r: QuizResult) => void;
   onExit: () => void;
@@ -59,7 +61,7 @@ function shuffleChoices(q: QuizQuestion): { order: number[]; q: QuizQuestion } {
   return { order, q };
 }
 
-export function Quiz({ questions, mode, title, timeLimitSec, accent, labels, renderExtra, explain, onFinish, onExit }: QuizProps) {
+export function Quiz({ questions, mode, title, timeLimitSec, accent, labels, lang, renderExtra, explain, onFinish, onExit }: QuizProps) {
   const prepared = useMemo(() => questions.map(shuffleChoices), [questions]);
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<Record<number, number>>({});
@@ -215,7 +217,7 @@ export function Quiz({ questions, mode, title, timeLimitSec, accent, labels, ren
             {isRevealed || (mode === "flashcards" && flashRevealed) ? (
               <View style={styles.feedback}>
                 <Text style={styles.feedbackTitle}>{pickedCorrect || mode === "flashcards" ? L("right", "Correct!") : L("wrong", "Not quite.")}</Text>
-                {q.explanation ? <Text style={styles.expl}>{q.explanation}</Text> : null}
+                {(q.explanationByLang?.[lang ?? "de"] ?? q.explanation) ? <Text style={styles.expl}>{q.explanationByLang?.[lang ?? "de"] ?? q.explanation}</Text> : null}
                 {expl ? (
                   <View>
                     <Text style={styles.expl}>{expl.explanation}</Text>
@@ -283,33 +285,33 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: "800" },
   exit: { fontSize: 20, padding: 8 },
   meta: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: 16, paddingBottom: 8 },
-  metaText: { fontSize: 13, color: "#6f6a5e" },
+  metaText: { fontSize: 13, color: "#5b5648" },
   timer: { fontSize: 14, fontWeight: "700", fontFamily: "monospace" },
   timerLow: { color: "#b91c1c" },
   palette: { maxHeight: 44, paddingHorizontal: 12 },
   palBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#efe8d8", alignItems: "center", justifyContent: "center", marginRight: 6 },
   palAnswered: { backgroundColor: "#d9e8dc" },
-  palText: { fontWeight: "700" },
+  palText: { color: "#141310", fontWeight: "700" },
   palTextActive: { color: "#fff" },
   progressBar: { height: 6, backgroundColor: "#e2e8f0", marginHorizontal: 16, borderRadius: 3, overflow: "hidden", marginBottom: 4 },
   progressFill: { height: 6, borderRadius: 3 },
-  body: { flex: 1 },
+  body: { color: "#141310", flex: 1 },
   bodyInner: { padding: 16, paddingBottom: 24 },
-  topic: { fontSize: 12, fontWeight: "700", color: "#6f6a5e", textTransform: "uppercase", marginBottom: 8 },
-  qtext: { fontSize: 20, fontWeight: "700", lineHeight: 28, marginBottom: 16 },
+  topic: { fontSize: 12, fontWeight: "700", color: "#5b5648", textTransform: "uppercase", marginBottom: 8 },
+  qtext: { color: "#141310", fontSize: 20, fontWeight: "700", lineHeight: 28, marginBottom: 16 },
   stemImg: { width: "100%", height: 240, borderRadius: 12, marginBottom: 14, backgroundColor: "#fff" },
   choiceImg: { width: 110, height: 110, borderRadius: 8, flex: 1 },
-  recall: { fontSize: 15, color: "#6f6a5e", marginBottom: 16 },
+  recall: { fontSize: 15, color: "#5b5648", marginBottom: 16 },
   choice: { flexDirection: "row", alignItems: "center", borderWidth: 1, borderColor: "#e2e8f0", borderRadius: 16, padding: 14, marginBottom: 10, minHeight: 56, backgroundColor: "#fff", shadowColor: "#0a2540", shadowOpacity: 0.05, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   letter: { width: 30, height: 30, borderRadius: 15, backgroundColor: "#efe8d8", alignItems: "center", justifyContent: "center", marginRight: 12 },
-  letterText: { fontWeight: "800" },
-  choiceText: { flex: 1, fontSize: 16, lineHeight: 22 },
+  letterText: { color: "#141310", fontWeight: "800" },
+  choiceText: { color: "#141310", flex: 1, fontSize: 16, lineHeight: 22 },
   mark: { fontSize: 18, fontWeight: "800", marginLeft: 8 },
   feedback: { marginTop: 8, padding: 16, backgroundColor: "#fff", borderRadius: 16, borderWidth: 1, borderColor: "#e2e8f0", shadowColor: "#0a2540", shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
-  feedbackTitle: { fontSize: 16, fontWeight: "800", marginBottom: 6 },
-  expl: { fontSize: 15, lineHeight: 22, marginBottom: 6 },
-  explDim: { fontSize: 14, lineHeight: 20, color: "#6f6a5e", marginBottom: 6 },
-  cite: { fontSize: 12, color: "#6f6a5e", fontFamily: "monospace" },
+  feedbackTitle: { color: "#141310", fontSize: 16, fontWeight: "800", marginBottom: 6 },
+  expl: { color: "#141310", fontSize: 15, lineHeight: 22, marginBottom: 6 },
+  explDim: { fontSize: 14, lineHeight: 20, color: "#5b5648", marginBottom: 6 },
+  cite: { fontSize: 12, color: "#5b5648", fontFamily: "monospace" },
   gradeRow: { flexDirection: "row", gap: 10, marginTop: 10 },
   gradeBtn: { flex: 1, padding: 12, borderRadius: 12, alignItems: "center" },
   footer: { flexDirection: "row", gap: 10, padding: 16, paddingTop: 8 },

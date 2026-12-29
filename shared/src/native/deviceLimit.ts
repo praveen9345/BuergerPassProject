@@ -143,6 +143,16 @@ export async function getRegisteredDevices(): Promise<RegisteredDevice[]> {
  * No sudden lockout: an already-registered device is never kicked off
  * by another device registering.
  */
+/** Pure 5-device decision, unit-tested: already-registered always allowed,
+ * new device allowed only below MAX_DEVICES. */
+export function deviceDecision(devices: readonly RegisteredDevice[], thisDeviceId: string):
+  { allowed: boolean; limitReached: boolean; alreadyRegistered: boolean } {
+  const alreadyRegistered = devices.some((d) => d.id === thisDeviceId);
+  if (alreadyRegistered) return { allowed: true, limitReached: false, alreadyRegistered };
+  if (devices.length >= MAX_DEVICES) return { allowed: false, limitReached: true, alreadyRegistered };
+  return { allowed: true, limitReached: false, alreadyRegistered };
+}
+
 export async function registerDevice(): Promise<DeviceCheck> {
   const thisDeviceId = await getOrCreateDeviceId();
   const devices = await localDeviceStore.load();

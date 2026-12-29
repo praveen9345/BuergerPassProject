@@ -16,9 +16,9 @@
 :root {
   color-scheme: light;
   --bg: #ffffff; --surface: #ffffff; --surface2: #f7f4ec;
-  --text: #141310; --dim: #6f6a5e; --border: #e3dac6;
-  --accent: #c8102e; --on-accent: #ffffff;
-  --gold: #e8a812; --green: #177245; --green-bg: #e2f2e7;
+  --text: #141310; --dim: #5b5648; --border: #e3dac6;
+  --accent: #c8102e; --accent-text: #b30d28; --on-accent: #ffffff;
+  --gold: #8a5f00; --gold-bg: #f5c542; --green: #177245; --green-bg: #e2f2e7;
   --red-bg: #fbe7ea; --radius: 16px;
   --space-surface: var(--surface); --space-surface-alt: var(--surface2);
   --space-muted: var(--dim); --space-border: var(--border); --space-accent: var(--accent);
@@ -26,9 +26,9 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #161410; --surface: #221f19; --surface2: #2c2820;
-    --text: #f3eee2; --dim: #a89f8d; --border: #3a352a;
-    --accent: #e5484d; --on-accent: #ffffff;
-    --gold: #f0b429; --green: #4cc38a; --green-bg: #173325;
+    --text: #f3eee2; --dim: #c2b9a6; --border: #3a352a;
+    --accent: #b4232e; --accent-text: #ffa0a3; --on-accent: #ffffff;
+    --gold: #f0b429; --gold-bg: #f0b429; --green: #4cc38a; --green-bg: #173325;
     --red-bg: #3d1d22;
   }
 }
@@ -37,3 +37,12 @@ body { font-family: system-ui, "Segoe UI", Roboto, sans-serif; }
 @layer base {
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
 }
+
+/* Contrast audit 29 Dec 2026 (WCAG AA): gold is darkened in light theme
+   (was 2.1:1 as text), dark accent split into bg vs text tokens (was
+   3.9:1 white-on-accent, 4.2:1 accent text on surface), dim darkened/
+   lightened, visible focus, readable placeholders. */
+:focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
+input, select, textarea { color: var(--text); }
+input::placeholder, textarea::placeholder { color: var(--dim); opacity: 1; }
+mark { background: var(--gold-bg); color: #141310; }

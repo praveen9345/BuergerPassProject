@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, keywordFor } from "./api";
-import ReadyCheck from "./ReadyCheck";
-import PictureCoach from "./PictureCoach";
+// Code-split heavy screens: not in the initial bundle (perf audit 29 Dec 2026).
+const ReadyCheck = lazy(() => import("./ReadyCheck"));
+const PictureCoach = lazy(() => import("./PictureCoach"));
 import { getPicture } from "./pictures";
 import { LANGS, STATES, STR, type Dict, type Lang } from "./i18n";
 import rawQuestions from "./data/questions.json";
-import { EXPLANATIONS } from "./data/explanations";
+import { GUIDE, BAMF_PAGE_URL, resultWindow } from "./guide";
 import logo from "./assets/logo.webp";
 
 type Q = { id: string; n: number; section: string; state: string | null; topic: string; text: string; options: string[]; correct: number; picture: boolean };
@@ -26,6 +27,28 @@ type SessionQ = { q: Q; order: number[] };
 const makeSession = (qs: Q[]): SessionQ[] => qs.map((q) => ({ q, order: shuffle([0, 1, 2, 3]) }));
 
 type Tab = "start" | "learn" | "exam" | "progress" | "info" | "check" | "coach";
+
+// Explanations 460 x 6 languages are lazy-loaded per language (one small
+// chunk, cached) so first paint never ships all 2,760 texts.
+const explCache = new Map<string, Record<string, string>>();
+async function loadExplanations(lang: string): Promise<Record<string, string>> {
+  const hit = explCache.get(lang);
+  if (hit) return hit;
+  const mod = await import(`./data/expl/${lang}.json`);
+  const data = (mod as { default: Record<string, string> }).default;
+  explCache.set(lang, data);
+  return data;
+}
+function useExplanation(id: string, lang: string, active: boolean): string | null {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    let alive = true;
+    loadExplanations(lang).then((d) => { if (alive) setText(d[id] ?? null); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [id, lang, active]);
+  return text;
+}
 
 export function App() {
   const queryClient = useQueryClient();
@@ -207,8 +230,9 @@ export function App() {
               className="mt-4 w-full rounded-3xl border-2 border-[var(--gold)] bg-[var(--surface)] p-5 text-left">
               <span className="serif block text-2xl font-bold">✅ Einbürgerungs-Check</span>
               <span className="mt-1 block text-sm leading-relaxed text-[var(--dim)]">{t.readyCheckDesc}</span>
-              <span className="mt-2 block text-sm font-bold text-[var(--accent)]">{t.readyCheckCta}</span>
+              <span className="mt-2 block text-sm font-bold text-[var(--accent-text)]">{t.readyCheckCta}</span>
             </button>
+            <GuideCards lang={lang} bundesland={bundesland} />
             <button type="button" onClick={startMock} className="mt-4 w-full rounded-3xl bg-[var(--accent)] p-5 text-left text-[var(--on-accent)]">
               <span className="serif block text-2xl font-bold">{t.mockStart} →</span>
               <span className="mt-1 block text-sm opacity-90">{t.mockMeta}</span>
@@ -263,9 +287,9 @@ export function App() {
             <p className="mt-6 text-xs leading-relaxed text-[var(--dim)]">{t.disclaimer}</p>
           </>
         ) : tab === "check" ? (
-          <ReadyCheck lang={lang} onClose={() => setTab("start")} />
+          <Suspense fallback={<div className="py-10 text-center">{t.loading}</div>}><ReadyCheck lang={lang} onClose={() => setTab("start")} /></Suspense>
         ) : tab === "coach" ? (
-          <PictureCoach lang={lang} onClose={() => setTab("start")} />
+          <Suspense fallback={<div className="py-10 text-center">{t.loading}</div>}><PictureCoach lang={lang} onClose={() => setTab("start")} /></Suspense>
         ) : tab === "learn" ? (
           session ? (
             <LearnSession t={t} lang={lang} unlocked={data.unlocked} onPaywall={() => setPaywallOpen(true)} onPictureCoach={() => setTab("coach")} session={session} label={sessionLabel} idx={idx} picked={picked}
@@ -309,6 +333,12 @@ export function App() {
               <div className="serif text-6xl font-bold">{mockResult.score}<span className="text-3xl text-[var(--dim)]">/33</span></div>
               <h2 className="serif mt-2 text-3xl font-bold">{mockResult.score >= 17 ? t.passed : t.failed}</h2>
               <p className="mt-1 text-[var(--dim)]">{t.passLine}{mockResult.score >= 15 && mockResult.score < 17 ? ` · ${t.lidNote}` : ""}</p>
+              <div className="mx-auto mt-4 max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left">
+                <p className="font-bold">{GUIDE[lang].mockLinesTitle}</p>
+                <p className="mt-2 text-sm">{mockResult.score >= 15 ? "✓" : "○"} {GUIDE[lang].line15} — {mockResult.score >= 15 ? GUIDE[lang].line15Reached : GUIDE[lang].lineNotReached}</p>
+                <p className="mt-1 text-sm">{mockResult.score >= 17 ? "✓" : "○"} {GUIDE[lang].line17} — {mockResult.score >= 17 ? GUIDE[lang].line17Reached : GUIDE[lang].lineNotReached}</p>
+                <p className="mt-2 text-sm text-[var(--dim)]">{GUIDE[lang].readinessTarget}</p>
+              </div>
               <div className="mx-auto mt-5 max-w-md space-y-2 text-left">
                 {Object.entries(mockResult.breakdown).map(([topic, b]) => (
                   <div key={topic} className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
@@ -319,7 +349,7 @@ export function App() {
               <div className="mt-6 flex flex-wrap justify-center gap-3">
                 <button type="button" disabled={!mockResult.wrong.length}
                   onClick={() => { const qs = mockResult.wrong.map((w) => w.q); setMock(null); setMockResult(null); startSession(qs, t.mistakes, true); }}
-                  className="rounded-2xl bg-[var(--accent)] px-5 py-3 font-bold text-[var(--on-accent)] disabled:opacity-40">{t.reviewMistakes} ({mockResult.wrong.length})</button>
+                  className="rounded-2xl bg-[var(--accent)] px-5 py-3 font-bold text-[var(--on-accent)] disabled:opacity-70">{t.reviewMistakes} ({mockResult.wrong.length})</button>
                 <button type="button" onClick={startMock} className="rounded-2xl bg-[var(--surface2)] px-5 py-3 font-bold">{t.newMock}</button>
               </div>
               {mockResult.wrong.length > 0 && (
@@ -330,7 +360,7 @@ export function App() {
                       <div key={q.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
                         <div className="text-xs font-bold text-[var(--dim)]">{q.section === "state" ? q.state : t.general} · {t.question} {q.n}</div>
                         <p className="serif mt-1 font-bold" dir="ltr" lang="de">{q.text}</p>
-                        <p className="mt-2 text-sm"><span className="font-semibold text-[var(--accent)]">✗ {t.yourAnswer}:</span>{" "}
+                        <p className="mt-2 text-sm"><span className="font-semibold text-[var(--accent-text)]">✗ {t.yourAnswer}:</span>{" "}
                           <span dir="ltr" lang="de">{pickedText ?? t.noAnswer}</span></p>
                         <p className="mt-1 text-sm"><span className="font-semibold text-[var(--green)]">✓ {t.correctAnswer}:</span>{" "}
                           <span dir="ltr" lang="de">{q.options[q.correct]}</span></p>
@@ -344,13 +374,13 @@ export function App() {
             <div>
               <div className="flex items-center justify-between">
                 <span className="font-bold">{t.question} {mockIdx + 1}/33</span>
-                <span className={`rounded-full px-3 py-1 font-mono font-bold ${secondsLeft < 300 ? "bg-[var(--red-bg)] text-[var(--accent)]" : "bg-[var(--surface2)]"}`}>
+                <span className={`rounded-full px-3 py-1 font-mono font-bold ${secondsLeft < 300 ? "bg-[var(--red-bg)] text-[var(--accent-text)]" : "bg-[var(--surface2)]"}`}>
                   {String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:{String(secondsLeft % 60).padStart(2, "0")}
                 </span>
                 <span className="text-sm text-[var(--dim)]">{mockAnswers.filter((a) => a != null).length} {t.answered}</span>
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface2)]">
-                <div className="h-full bg-[var(--gold)] transition-all" style={{ width: `${((mockIdx + 1) / 33) * 100}%` }} />
+                <div className="h-full bg-[var(--gold-bg)] transition-all" style={{ width: `${((mockIdx + 1) / 33) * 100}%` }} />
               </div>
               {mock[mockIdx] && (
                 <QuestionCard t={t} sq={mock[mockIdx]} picked={mockAnswers[mockIdx] ?? null} reveal={false} lang={lang}
@@ -359,7 +389,7 @@ export function App() {
                   onPick={(pos) => { setConfirmSubmit(false); setMockAnswers((a) => a.map((v, i) => (i === mockIdx ? pos : v))); }} />
               )}
               <div className="mt-4 flex gap-3">
-                <button type="button" disabled={mockIdx === 0} onClick={() => setMockIdx((i) => i - 1)} className="rounded-2xl bg-[var(--surface2)] px-5 py-3 font-bold disabled:opacity-40">{t.back}</button>
+                <button type="button" disabled={mockIdx === 0} onClick={() => setMockIdx((i) => i - 1)} className="rounded-2xl bg-[var(--surface2)] px-5 py-3 font-bold disabled:opacity-70">{t.back}</button>
                 {mockIdx < 32
                   ? <button type="button" onClick={() => setMockIdx((i) => i + 1)} className="flex-1 rounded-2xl bg-[var(--text)] px-5 py-3 font-bold text-[var(--bg)]">{t.next} →</button>
                   : <button type="button" onClick={trySubmitMock} className="flex-1 rounded-2xl bg-[var(--accent)] px-5 py-3 font-bold text-[var(--on-accent)]">
@@ -409,7 +439,7 @@ export function App() {
             <div className="mt-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
               <div className="font-semibold">{t.catalogue}: Stand {data.catalogue.stand}</div>
               <div className="text-sm text-[var(--dim)]">{data.catalogue.stand === "07.05.2025" ? t.catalogueUnchanged : `${t.catalogueChanged} (${data.catalogue.note})`}{data.catalogue.checkedAt ? ` ${t.lastChecked}: ${new Date(data.catalogue.checkedAt).toLocaleDateString()}` : ""}</div>
-              <button type="button" disabled={refreshMut.isPending} onClick={() => refreshMut.mutate()} className="mt-3 rounded-xl bg-[var(--surface2)] px-4 py-2 font-bold disabled:opacity-50">
+              <button type="button" disabled={refreshMut.isPending} onClick={() => refreshMut.mutate()} className="mt-3 rounded-xl bg-[var(--surface2)] px-4 py-2 font-bold disabled:opacity-70">
                 {refreshMut.isPending ? "…" : t.refreshNow}
               </button>
             </div>
@@ -427,7 +457,7 @@ export function App() {
             <ResetButton t={t} onReset={() => resetMut.mutate()} />
           </div>
         ) : tab === "info" ? (
-          <Info t={t} lang={lang} />
+          <><Info t={t} lang={lang} /><GuideCards lang={lang} bundesland={bundesland} /></>
         ) : null}
         <footer className="mt-14 border-t border-[var(--border)] pt-6 text-sm leading-relaxed text-[var(--dim)]">
           <div className="flex flex-wrap items-start justify-between gap-6">
@@ -461,12 +491,70 @@ export function App() {
         <div className="mx-auto grid max-w-3xl grid-cols-5">
           {([["start", "🏠", t.start], ["learn", "📚", t.learn], ["exam", "⏱️", t.exam], ["progress", "📈", t.progress], ["info", "ℹ️", t.info]] as [Tab, string, string][]).map(([key, icon, label]) => (
             <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}
-              className={`flex min-w-0 flex-col items-center gap-0.5 px-0.5 py-2 text-[11px] font-semibold leading-tight ${tab === key ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
+              className={`flex min-w-0 flex-col items-center gap-0.5 px-0.5 py-2 text-[11px] font-semibold leading-tight ${tab === key ? "text-[var(--accent-text)]" : "text-[var(--dim)]"}`}>
               <span className="text-xl" aria-hidden>{icon}</span><span className="w-full truncate text-center">{label}</span>
             </button>
           ))}
         </div>
       </nav>
+    </div>
+  );
+}
+
+function GuideCards({ lang, bundesland }: { lang: Lang; bundesland: string }) {
+  const g = GUIDE[lang];
+  const [testDate, setTestDate] = useState("");
+  const [plz, setPlz] = useState("");
+  const [state, setState] = useState(bundesland);
+  useEffect(() => { setState(bundesland); }, [bundesland]);
+  const win = testDate ? resultWindow(testDate) : null;
+  const fmt = (d: Date) => d.toLocaleDateString(lang === "de" ? "de-DE" : lang === "en" ? "en-GB" : lang, { day: "numeric", month: "long", year: "numeric" });
+  return (
+    <div className="mt-4 space-y-4">
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5" aria-label={g.resultTitle}>
+        <h2 className="serif text-2xl font-bold">✉️ {g.resultTitle}</h2>
+        <p className="mt-2 leading-relaxed">{g.resultIntro}</p>
+        <p className="mt-2 text-sm font-semibold">{g.resultMarkingNow}</p>
+        <label className="mt-4 block text-sm font-semibold" htmlFor="result-test-date">{g.resultDateLabel}</label>
+        <input id="result-test-date" type="date" value={testDate} onChange={(e) => setTestDate(e.target.value)}
+          className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-[var(--text)]" />
+        {win && (
+          <div className="mt-3 rounded-2xl bg-[var(--surface2)] p-4" role="status">
+            <p className="font-semibold">{win.reached ? g.resultReached : g.resultNotYet}</p>
+            <p className="mt-2">{g.resultWindow}: <strong>{fmt(win.from)} – {fmt(win.to)}</strong></p>
+            <p className="mt-1 text-sm text-[var(--dim)]">{g.resultChase} ({fmt(win.chase)})</p>
+          </div>
+        )}
+        <p className="mt-3 text-sm leading-relaxed">{g.resultPost}</p>
+        <p className="mt-2 text-sm leading-relaxed">{g.resultAddress}</p>
+        <p className="mt-2 text-sm leading-relaxed">{g.resultLost}</p>
+        <p className="mt-3 text-xs text-[var(--dim)]">{g.resultSource}{" "}
+          <a href={BAMF_PAGE_URL} target="_blank" rel="noreferrer" className="font-bold underline">BAMF ↗</a></p>
+      </section>
+      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5" aria-label={g.centreTitle}>
+        <h2 className="serif text-2xl font-bold">📍 {g.centreTitle}</h2>
+        <p className="mt-2 leading-relaxed">{g.centreIntro}</p>
+        <label className="mt-4 block text-sm font-semibold" htmlFor="centre-state">{g.centreState}</label>
+        <select id="centre-state" value={state} onChange={(e) => setState(e.target.value)}
+          className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-[var(--text)]">
+          {STATES.map((x) => <option key={x} value={x}>{x}</option>)}
+        </select>
+        <label className="mt-3 block text-sm font-semibold" htmlFor="centre-plz">{g.centrePlz}</label>
+        <input id="centre-plz" inputMode="numeric" maxLength={5} value={plz}
+          onChange={(e) => setPlz(e.target.value.replace(/[^0-9]/g, ""))}
+          className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-[var(--text)]" />
+        <ol className="mt-4 list-decimal space-y-2 pl-5 leading-relaxed">
+          {g.centreSteps.map((step) => <li key={step}>{step}</li>)}
+        </ol>
+        <p className="mt-3 font-semibold">{g.centreFee}</p>
+        <p className="mt-1 font-semibold">{g.centreBring}</p>
+        <p className="mt-2 text-sm text-[var(--dim)]">{g.centreNoLive}</p>
+        <a href={BAMF_PAGE_URL} target="_blank" rel="noreferrer"
+          className="mt-4 block rounded-2xl bg-[var(--accent)] p-4 text-center font-bold text-[var(--on-accent)]">
+          {g.centreOpenBamf} · {state}{plz ? ` · ${plz}` : ""}
+        </a>
+        <p className="mt-3 text-xs text-[var(--dim)]">{g.centreSource}</p>
+      </section>
     </div>
   );
 }
@@ -534,7 +622,7 @@ function ReadinessRing({ value, label }: { value: number; label: string }) {
 function ModeCard({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled}
-      className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left font-bold disabled:opacity-40">
+      className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left font-bold disabled:opacity-70">
       {label} <span aria-hidden>→</span>
     </button>
   );
@@ -608,8 +696,8 @@ function Onboarding({ t, lang, bundesland, onLang, onDone, onReadyCheck }: {
       body: S({ de: "33 Fragen in 60 Minuten, mit Ergebnis, Fehleranalyse und Bereitschafts-Ring.", en: "33 questions in 60 minutes, with a score, mistake review and readiness ring.", uk: "33 питання за 60 хвилин, з результатом, розбором помилок і кільцем готовності.", ar: "33 سؤالاً في 60 دقيقة، مع النتيجة ومراجعة الأخطاء وحلقة الجاهزية.", tr: "60 dakikada 33 soru, puan, hata analizi ve hazırlık halkasıyla.", ru: "33 вопроса за 60 минут, с результатом, разбором ошибок и кольцом готовности." }) },
     { icon: "🚫", title: S({ de: "Keine Werbung, nie", en: "No ads, ever", uk: "Без реклами, ніколи", ar: "بدون إعلانات، أبداً", tr: "Reklam yok, asla", ru: "Без рекламы, никогда" }),
       body: S({ de: "Lernen ohne Unterbrechung – auch nicht nach 5 Fragen. Kein Abo, keine Werbung.", en: "Learn without interruption — not even after 5 questions. No subscription, no ads.", uk: "Вчіться без перерв – навіть після 5 питань. Без підписки, без реклами.", ar: "تعلّم دون انقطاع – حتى بعد 5 أسئلة. بدون اشتراك، بدون إعلانات.", tr: "Kesintisiz öğren – 5 sorudan sonra bile değil. Abonelik yok, reklam yok.", ru: "Учитесь без перерывов – даже после 5 вопросов. Без подписки, без рекламы." }) },
-    { icon: "📖", title: S({ de: "Echte Erklärungen — 100 Fragen", en: "Real explanations — 100 questions", uk: "Справжні пояснення — 100 питань", ar: "شروح حقيقية — 100 سؤال", tr: "Gerçek açıklamalar — 100 soru", ru: "Настоящие объяснения — 100 вопросов" }),
-      body: S({ de: "Die 100 am häufigsten falsch beantworteten Fragen haben jetzt eine echte Erklärung in 6 Sprachen – einen Satz, der sagt, warum die Antwort richtig ist.", en: "The 100 most-missed questions now have a real explanation in 6 languages — one sentence that says why the answer is right.", uk: "100 питань, на які найчастіше відповідають неправильно, тепер мають справжнє пояснення 6 мовами — одне речення, чому відповідь правильна.", ar: "الأسئلة الـ100 الأكثر خطأً أصبح لها الآن شرح حقيقي بـ6 لغات — جملة واحدة توضح سبب صحة الإجابة.", tr: "En çok yanlış yapılan 100 sorunun artık 6 dilde gerçek açıklaması var — cevabın neden doğru olduğunu söyleyen tek cümle.", ru: "У 100 вопросов, на которые чаще всего отвечают неправильно, теперь есть настоящее объяснение на 6 языках — одно предложение о том, почему ответ правильный." }) },
+    { icon: "📖", title: S({ de: "Echte Erklärungen — alle 460 Fragen", en: "Real explanations — all 460 questions", uk: "Справжні пояснення — усі 460 питань", ar: "شروح حقيقية — كل الأسئلة الـ460", tr: "Gerçek açıklamalar — 460 sorunun tamamı", ru: "Настоящие объяснения — все 460 вопросов" }),
+      body: S({ de: "Jede der 460 Katalogfragen hat eine echte Erklärung in 6 Sprachen – sie sagt, warum die Antwort richtig ist.", en: "Every one of the 460 catalogue questions has a real explanation in 6 languages — it says why the answer is right.", uk: "Кожне з 460 питань каталогу має справжнє пояснення 6 мовами — чому відповідь правильна.", ar: "كل سؤال من أسئلة الكتالوج الـ460 له شرح حقيقي بـ6 لغات — يوضح سبب صحة الإجابة.", tr: "Katalogdaki 460 sorunun her birinin 6 dilde gerçek açıklaması var — cevabın neden doğru olduğunu söyler.", ru: "У каждого из 460 вопросов каталога есть настоящее объяснение на 6 языках — почему ответ правильный." }) },
     { icon: "✓", title: S({ de: "Geprüfte Antworten", en: "Verified answers", uk: "Перевірені відповіді", ar: "إجابات موثّقة", tr: "Doğrulanmış cevaplar", ru: "Проверенные ответы" }),
       body: S({ de: "Alle 460 Katalogfragen, Stand 07.05.2025 – Antworten gegen das BAMF-Testcenter geprüft.", en: "All 460 catalogue questions, as of 07.05.2025 — answers checked against the BAMF test centre.", uk: "Усі 460 питань каталогу, станом на 07.05.2025 – відповіді звірено з тест-центром BAMF.", ar: "كل أسئلة الكتالوج الـ460، بتاريخ 07.05.2025 – إجابات مدققة مع مركز اختبار BAMF.", tr: "Katalogdaki 460 sorunun tamamı, 07.05.2025 itibarıyla – cevaplar BAMF test merkeziyle doğrulandı.", ru: "Все 460 вопросов каталога, по состоянию на 07.05.2025 – ответы сверены с тест-центром BAMF." }) },
   ];
@@ -619,7 +707,7 @@ function Onboarding({ t, lang, bundesland, onLang, onDone, onReadyCheck }: {
       {/* Hero */}
       <section className="pt-2 text-center sm:pt-6">
         <img src={logo} alt="" className="mx-auto h-20 w-20 rounded-3xl object-cover shadow-lg" />
-        <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-[var(--surface2)] px-3 py-1.5 text-xs font-bold text-[var(--accent)]">
+        <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-[var(--surface2)] px-3 py-1.5 text-xs font-bold text-[var(--accent-text)]">
           <span aria-hidden>✓</span>{S({ de: "Katalog Stand 07.05.2025 · Antworten geprüft", en: "Catalogue as of 07.05.2025 · Answers verified", uk: "Каталог від 07.05.2025 · Відповіді перевірено", ar: "الكتالوج بتاريخ 07.05.2025 · إجابات موثّقة", tr: "Katalog 07.05.2025 · Cevaplar doğrulandı", ru: "Каталог от 07.05.2025 · Ответы проверены" })}
         </p>
         <h1 className="serif mx-auto mt-4 max-w-2xl text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl">{t.heroTitle}</h1>
@@ -644,7 +732,7 @@ function Onboarding({ t, lang, bundesland, onLang, onDone, onReadyCheck }: {
           className="w-full rounded-[2rem] border-2 border-[var(--gold)] bg-[var(--surface)] p-6 text-left shadow-sm sm:p-8">
           <span className="serif block text-2xl font-bold sm:text-3xl">✅ Einbürgerungs-Check</span>
           <span className="mt-2 block leading-relaxed text-[var(--dim)]">{t.readyCheckDesc}</span>
-          <span className="mt-3 block font-bold text-[var(--accent)]">{t.readyCheckCta}</span>
+          <span className="mt-3 block font-bold text-[var(--accent-text)]">{t.readyCheckCta}</span>
         </button>
       </section>
 
@@ -699,7 +787,7 @@ function Onboarding({ t, lang, bundesland, onLang, onDone, onReadyCheck }: {
               <li>{S({ de: "Alle 13 Bildfragen", en: "All 13 picture questions", uk: "Усі 13 питань з картинками", ar: "كل أسئلة الصور الـ13", tr: "13 resimli sorunun tamamı", ru: "Все 13 вопросов с картинками" })}</li>
               <li>{S({ de: "Fehler-Drill & Wiederholung", en: "Mistake drill & spaced review", uk: "Розбір помилок і повторення", ar: "تدريب الأخطاء والمراجعة", tr: "Hata çalışması ve tekrar", ru: "Разбор ошибок и повторение" })}</li>
             </ul>
-            <p className="mt-4 text-sm font-semibold text-[var(--accent)]">{S({ de: "Weniger als die Gebühr für einen einzigen Versuch (25 €).", en: "Less than the fee for a single attempt (€25).", uk: "Менше за оплату однієї спроби (25 €).", ar: "أقل من رسوم محاولة واحدة (25 €).", tr: "Tek bir denemenin ücretinden (25 €) daha az.", ru: "Меньше оплаты одной попытки (25 €)." })}</p>
+            <p className="mt-4 text-sm font-semibold text-[var(--accent-text)]">{S({ de: "Weniger als die Gebühr für einen einzigen Versuch (25 €).", en: "Less than the fee for a single attempt (€25).", uk: "Менше за оплату однієї спроби (25 €).", ar: "أقل من رسوم محاولة واحدة (25 €).", tr: "Tek bir denemenin ücretinden (25 €) daha az.", ru: "Меньше оплаты одной попытки (25 €)." })}</p>
           </div>
         </div>
       </section>
@@ -745,7 +833,7 @@ function Onboarding({ t, lang, bundesland, onLang, onDone, onReadyCheck }: {
 function highlightNegation(text: string) {
   const parts = text.split(/(nicht|kein\w*|keine\w*)/i);
   return parts.map((p, i) => /^(nicht|kein)/i.test(p)
-    ? <mark key={i} className="rounded bg-[var(--gold)] px-0.5 text-black">{p}</mark> : <span key={i}>{p}</span>);
+    ? <mark key={i} className="rounded bg-[var(--gold-bg)] px-0.5 text-black">{p}</mark> : <span key={i}>{p}</span>);
 }
 
 function QuestionCard({ t, sq, picked, reveal, lang, bookmarked, onBookmark, onPick, onPictureCoach }: {
@@ -757,6 +845,7 @@ function QuestionCard({ t, sq, picked, reveal, lang, bookmarked, onBookmark, onP
   const pic = sq.q.picture ? getPicture(sq.q) : null;
   const isImageOptions = pic !== null && (pic.kind === "bild" || pic.kind === "ballot");
   const [zoom, setZoom] = useState<{ label: string; node: ReactNode } | null>(null);
+  const explanationText = useExplanation(sq.q.id, lang, reveal);
   return (
     <div className="mt-4">
       <div className="flex items-center justify-between gap-2">
@@ -764,7 +853,7 @@ function QuestionCard({ t, sq, picked, reveal, lang, bookmarked, onBookmark, onP
           {sq.q.section === "state" ? sq.q.state : t.general} · {t.question} {sq.q.n}{sq.q.picture ? ` · 🖼️ ${t.pictureQ}` : ""}
         </span>
         <button type="button" aria-pressed={bookmarked} onClick={() => onBookmark(!bookmarked)}
-          className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold ${bookmarked ? "bg-[var(--gold)] text-black" : "bg-[var(--surface2)]"}`}>
+          className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold ${bookmarked ? "bg-[var(--gold-bg)] text-black" : "bg-[var(--surface2)]"}`}>
           {bookmarked ? t.bookmarked : `☆ ${t.bookmark}`}
         </button>
       </div>
@@ -855,9 +944,9 @@ function QuestionCard({ t, sq, picked, reveal, lang, bookmarked, onBookmark, onP
           <p className="serif text-xl font-bold">
             {picked != null && sq.order[picked] === sq.q.correct ? t.right : `${t.wrong} ${t.correctAnswer}: ${sq.q.options[sq.q.correct]}`}
           </p>
-          {EXPLANATIONS[sq.q.id] && (
+          {explanationText && (
             <div className="mt-3 rounded-2xl border border-[var(--green)] bg-[var(--green-bg)] p-4">
-              <p className="text-sm"><strong>{t.explanation}:</strong> {EXPLANATIONS[sq.q.id]?.[lang]}</p>
+              <p className="text-sm"><strong>{t.explanation}:</strong> {explanationText}</p>
             </div>
           )}
           <div className="mt-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
@@ -922,7 +1011,7 @@ function MockHistory({ t, mocks }: { t: Dict; mocks: { id: number; score: number
         <div className="mt-3 space-y-2">
           {mocks.map((m) => (
             <div key={m.id} className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
-              <span className={`serif text-2xl font-bold ${m.score >= 17 ? "text-[var(--green)]" : "text-[var(--accent)]"}`}>{m.score}/33</span>
+              <span className={`serif text-2xl font-bold ${m.score >= 17 ? "text-[var(--green)]" : "text-[var(--accent-text)]"}`}>{m.score}/33</span>
               <span className="flex-1 text-sm text-[var(--dim)]">{m.bundesland} · {new Date(m.createdAt).toLocaleDateString()}</span>
               <span className="font-semibold">{m.score >= 17 ? "✓" : "✗"}</span>
             </div>

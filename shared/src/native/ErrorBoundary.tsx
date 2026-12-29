@@ -60,5 +60,5 @@ const styles = StyleSheet.create({
   body: { fontSize: 16, lineHeight: 24, color: "#475569", textAlign: "center", marginBottom: 20 },
   button: { minHeight: 52, minWidth: 200, borderRadius: 26, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 },
   buttonText: { color: "#fff", fontSize: 17, fontWeight: "800" },
-  hint: { fontSize: 14, color: "#64748b", textAlign: "center", marginTop: 16, lineHeight: 20 },
+  hint: { fontSize: 14, color: "#4b5563", textAlign: "center", marginTop: 16, lineHeight: 20 },
 });

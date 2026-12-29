@@ -18,6 +18,8 @@ export interface Question {
   correct: number;
   /** One-sentence plain-language explanation. */
   explanation: string;
+  /** Per-language explanations (BuergerPass: all 460 x 6 languages). */
+  explanationByLang?: Record<string, string>;
   /** Source citation, e.g. "14 CFR §107.51(b)" or "BAMF catalogue 07.05.2025". */
   citation: string;
   /** True for chart-image / picture questions. */

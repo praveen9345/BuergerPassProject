@@ -285,12 +285,12 @@ export function CitizenshipCheck({ lang, accent, testPassed }: { lang: string; a
       <Text style={styles.dim}>{t.sub}</Text>
 
       <Text style={styles.label}>{t.qArrival}</Text>
-      <TextInput value={arrival} onChangeText={setArrival} placeholder="2019" keyboardType="number-pad" maxLength={4} style={styles.input} />
+      <TextInput placeholderTextColor="#5b5648" value={arrival} onChangeText={setArrival} placeholder="2019" keyboardType="number-pad" maxLength={4} style={styles.input} />
       <YesNo q={t.qMarried} v={married} set={setMarried} yes={t.yes} no={t.no} accent={accent} />
       {married === true && (
         <View>
           <Text style={styles.label}>{t.qMarriedSince}</Text>
-          <TextInput value={marriedSince} onChangeText={setMarriedSince} placeholder="2021" keyboardType="number-pad" maxLength={4} style={styles.input} />
+          <TextInput placeholderTextColor="#5b5648" value={marriedSince} onChangeText={setMarriedSince} placeholder="2021" keyboardType="number-pad" maxLength={4} style={styles.input} />
         </View>
       )}
       <Text style={styles.label}>{t.qB1}</Text>
@@ -302,11 +302,11 @@ export function CitizenshipCheck({ lang, accent, testPassed }: { lang: string; a
         ))}
       </View>
       <Text style={styles.label}>{t.qIncome}</Text>
-      <TextInput value={income} onChangeText={setIncome} placeholder="1800" keyboardType="numbers-and-punctuation" style={styles.input} />
+      <TextInput placeholderTextColor="#5b5648" value={income} onChangeText={setIncome} placeholder="1800" keyboardType="numbers-and-punctuation" style={styles.input} />
       <Text style={styles.label}>{t.qRent}</Text>
-      <TextInput value={rent} onChangeText={setRent} placeholder="750" keyboardType="numbers-and-punctuation" style={styles.input} />
+      <TextInput placeholderTextColor="#5b5648" value={rent} onChangeText={setRent} placeholder="750" keyboardType="numbers-and-punctuation" style={styles.input} />
       <Text style={styles.label}>{t.qHousehold}</Text>
-      <TextInput value={household} onChangeText={setHousehold} placeholder="1" keyboardType="number-pad" maxLength={2} style={styles.input} />
+      <TextInput placeholderTextColor="#5b5648" value={household} onChangeText={setHousehold} placeholder="1" keyboardType="number-pad" maxLength={2} style={styles.input} />
       <YesNo q={t.qBuergergeld} v={buergergeld} set={setBuergergeld} yes={t.yes} no={t.no} accent={accent} />
       <YesNo q={t.qConvictions} v={convictions} set={setConvictions} yes={t.yes} no={t.no} accent={accent} />
 
@@ -359,12 +359,12 @@ const styles = StyleSheet.create({
   hero: { fontSize: 28, fontWeight: "800", marginVertical: 8, lineHeight: 34 },
   section: { fontSize: 16, fontWeight: "800", marginTop: 18, marginBottom: 8 },
   label: { fontSize: 15, fontWeight: "700", marginTop: 14, marginBottom: 6 },
-  dim: { fontSize: 14, color: "#6f6a5e", lineHeight: 20 },
-  body: { fontSize: 15, lineHeight: 22 },
-  input: { borderWidth: 1, borderColor: "#ddd3bd", borderRadius: 12, padding: 14, fontSize: 16, marginBottom: 6, backgroundColor: "#fff", minHeight: 52 },
+  dim: { fontSize: 14, color: "#5b5648", lineHeight: 20 },
+  body: { color: "#141310", fontSize: 15, lineHeight: 22 },
+  input: { borderWidth: 1, borderColor: "#a89a7a", borderRadius: 12, padding: 14, fontSize: 16, marginBottom: 6, backgroundColor: "#ffffff", color: "#141310", minHeight: 52 },
   row: { flexDirection: "row", gap: 8 },
   pill: { minHeight: 48, justifyContent: "center", paddingHorizontal: 16, paddingVertical: 10, borderRadius: 24, borderWidth: 1, borderColor: "#ddd3bd", backgroundColor: "#fff" },
-  pillText: { fontSize: 15, fontWeight: "600" },
+  pillText: { color: "#141310", fontSize: 15, fontWeight: "600" },
   qrow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#eee" },
   primary: { minHeight: 52, justifyContent: "center", padding: 15, borderRadius: 26, alignItems: "center", marginTop: 16 },
   primaryText: { color: "#fff", fontSize: 16, fontWeight: "800" },
@@ -372,5 +372,5 @@ const styles = StyleSheet.create({
   verdictTitle: { fontSize: 20, fontWeight: "800", marginBottom: 8 },
   docRow: { flexDirection: "row", gap: 10, paddingVertical: 6, alignItems: "flex-start" },
   docBox: { fontSize: 18 },
-  done: { textDecorationLine: "line-through", color: "#6f6a5e" },
+  done: { textDecorationLine: "line-through", color: "#5b5648" },
 });

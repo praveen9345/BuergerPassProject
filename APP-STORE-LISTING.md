@@ -67,10 +67,13 @@ LERNEN, WIE ES ZU DIR PASST
 • Alle 310 Fragen deines Bundeslands kostenlos — übe nach Thema oder
   alle Fragen am Stück
 • 43 Bildfragen mit Originalbildern in der App — zoomen, antippen, lernen
-• Erklärungen zu den 100 am häufigsten falsch beantworteten Fragen in
-  6 Sprachen (Deutsch, Englisch, Türkisch, Arabisch, Russisch, Ukrainisch)
-• Merkwort zu jeder anderen Frage — ein Stichwort, das dir die Antwort
+• Echte Erklärungen zu allen 460 Fragen in 6 Sprachen (Deutsch,
+  Englisch, Ukrainisch, Arabisch, Türkisch, Russisch) — sie sagen, warum
+  die Antwort richtig ist
+• Merkwort zu jeder Frage — ein Stichwort, das dir die Antwort
   im Kopf behält
+• Testzentrum finden + „Wann kommt mein Ergebnis?“ mit ehrlicher
+  Wartezeit-Schätzung nach BAMF-Stand
 • Fehler üben, Lesezeichen, schwache Bereiche gezielt wiederholen
 
 ECHTE PRÜFUNGSSIMULATION
@@ -108,10 +111,13 @@ naturalisation.
 LEARN YOUR WAY
 • All 310 questions for your state free — practise by topic or all at once
 • 43 picture questions with original images in the app — zoom, tap, learn
-• Explanations for the 100 most-missed questions in 6 languages
-  (German, English, Turkish, Arabic, Russian, Ukrainian)
-• A memory keyword (Merkwort) for every other question — one word that
+• Real explanations for all 460 questions in 6 languages (German,
+  English, Ukrainian, Arabic, Turkish, Russian) — they say why the
+  answer is right
+• A memory keyword (Merkwort) for every question — one word that
   helps you remember the answer
+• Find a test centre + "When will my result come?" with an honest
+  waiting-time estimate based on BAMF status
 • Practise your mistakes, bookmark questions, repeat your weak areas
 
 REAL EXAM SIMULATION
@@ -230,3 +236,30 @@ PASS — ready for the App Store as-is. Do not change the logo.
 - Nothing to fix on the icon. If App Store Connect ever rejects it,
   re-check the uploaded file is this exact `icon.png` and not the
   Android adaptive icon.
+
+## v1.3 — prepared 29 Dec 2026 (NOT submitted, no build triggered yet)
+
+Version 1.3.0, iOS build 8, Android versionCode 8 (app/app.json).
+Fixes the stale German description sentence "kostet einmalig 6,99 €":
+correct wording is — free download, Lifetime in-app purchase €4.99
+launch price, reverting to €6.99 on 23 Mar 2027. Use the DE/EN
+descriptions above (updated: explanations for all 460 questions in
+6 languages, test-centre finder, result-date estimator).
+
+### What's New — v1.3
+
+DE: Neu: Echte Erklärungen zu allen 460 Fragen in 6 Sprachen. Testzentrum finden und „Wann kommt mein Ergebnis?“ mit ehrlicher Wartezeit-Schätzung. Mock zeigt jetzt beide Bestehenslinien (15 und 17). Bessere Lesbarkeit mit stärkeren Farben.
+
+EN: New: real explanations for all 460 questions in 6 languages. Find a test centre and "When will my result come?" with an honest waiting-time estimate. Mocks now show both pass lines (15 and 17). Stronger colours for easier reading.
+
+UK: Нове: справжні пояснення до всіх 460 питань 6 мовами. Пошук екзаменаційного центру та «Коли прийде мій результат?» з чесною оцінкою очікування. Пробні тепер показують обидві межі (15 і 17). Сильніші кольори для легшого читання.
+
+AR: جديد: شروح حقيقية لكل الأسئلة الـ460 بـ6 لغات. ابحث عن مركز اختبار و«متى تأتي نتيجتي؟» مع تقدير صادق لوقت الانتظار. الامتحانات التجريبية تُظهر الآن خطّي النجاح (15 و17). ألوان أقوى لقراءة أسهل.
+
+TR: Yeni: 460 sorunun tamamına 6 dilde gerçek açıklama. Sınav merkezi bulma ve dürüst bekleme süresi tahminiyle „Sonucum ne zaman gelir?“. Denemeler artık iki geçme çizgisini de gösteriyor (15 ve 17). Daha kolay okuma için güçlü renkler.
+
+RU: Новое: настоящие объяснения ко всем 460 вопросам на 6 языках. Поиск экзаменационного центра и «Когда придёт мой результат?» с честной оценкой ожидания. Пробные теперь показывают обе границы (15 и 17). Более сильные цвета для лёгкого чтения.
+
+Next step (parent sequences): trigger GitHub Actions iOS + Android builds
+for 1.3.0 (8), phone-test, then submit v1.3 with updated DE description
++ What's New. Promo codes still to generate in App Store Connect.

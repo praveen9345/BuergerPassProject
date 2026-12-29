@@ -108,8 +108,8 @@ function TileMap({ target, picked, onPick, reveal }: {
       {TILES.map((t) => {
         const isTarget = t.code === target;
         const isPicked = picked === t.code;
-        const cls = reveal && isTarget ? "bg-[var(--green)] text-white border-[var(--green)]"
-          : reveal && isPicked ? "bg-[var(--accent)] text-white border-[var(--accent)]"
+        const cls = reveal && isTarget ? "bg-[var(--green-bg)] text-[var(--text)] border-[var(--green)]"
+          : reveal && isPicked ? "bg-[var(--red-bg)] text-[var(--text)] border-[var(--accent)]"
           : isPicked ? "bg-[var(--text)] text-[var(--bg)] border-[var(--text)]"
           : "bg-[var(--surface)] border-[var(--border)]";
         return (
