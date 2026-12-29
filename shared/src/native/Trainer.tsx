@@ -3,7 +3,7 @@
 // languages, labels, colours and extras. Progress lives in AsyncStorage
 // (fully offline). Paywall: RevenueCat entitlement when configured; a clearly
 // labelled preview unlock in test builds (never a real purchase).
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { drawMock, readiness, shuffle } from "../exam";
@@ -167,7 +167,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
   // The paid download path must NOT break v1.0 behaviour: v1.0 buyers
   // already paid €6.99, so they are never asked to pay again in v1.1.
   // The preview unlock bypasses the device limit (test builds only).
-  const isPro = preview || ((entitled || paidDownload) && !deviceLimitReached);
+  const isPro = (preview && !purchasesReady) || ((entitled || paidDownload) && !deviceLimitReached);
 
   useEffect(() => {
     (async () => {
@@ -246,6 +246,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
   }
 
   function startQuiz(mode: "practice" | "mock" | "flashcards", title: string, questions: Question[]) {
+    recordedRef.current = new Set();
     // v1.0.1: never open an empty quiz — Quiz with 0 questions rendered a
     // blank white screen (bookmarks/mistakes with nothing saved yet).
     if (!questions.length) {
@@ -302,9 +303,22 @@ export function Trainer({ config }: { config: TrainerConfig }) {
     startQuiz("practice", weakest.topic, config.bank.filter((q) => q.topic === weakest.topic));
   }
 
+  const recordedRef = useRef<Set<string>>(new Set());
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  async function recordOne(a: { questionId: string; topic: string; correct: boolean }) {
+    if (recordedRef.current.has(a.questionId)) return;
+    recordedRef.current.add(a.questionId);
+    await persist(store.recordAnswer(stateRef.current, a.questionId, a.topic, a.correct));
+  }
   async function finishQuiz(result: QuizResult, questions: QuizQuestion[]) {
-    let next = state;
+    let next = stateRef.current;
     for (const a of result.answers) {
+      // Practice/flashcards answers were recorded as given (onAnswer);
+      // unanswered practice questions are not "wrong", they are unseen.
+      // Mock blanks still count as seen-wrong, like the real test.
+      if (recordedRef.current.has(a.questionId)) continue;
+      if (a.answered === false && session?.kind === "quiz" && session.mode !== "mock") continue;
       const q = questions.find((x) => x.id === a.questionId);
       next = store.recordAnswer(next, a.questionId, q?.topic ?? "", a.correct);
     }
@@ -343,6 +357,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
           lang={lang}
           explain={config.explainTemplate ? (q) => config.explainTemplate!(config.bank.find((b) => b.id === q.id)!, lang) : undefined}
           renderExtra={config.chartImage && session.questions[0]?.chart ? () => <Image source={config.chartImage} style={styles.chartImg} resizeMode="contain" /> : undefined}
+          onAnswer={(a) => { void recordOne(a); }}
           onFinish={(r) => finishQuiz(r, session.questions)}
           onExit={() => setSession(null)}
         />
@@ -448,7 +463,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
         {config.logoImage ? <Image source={config.logoImage} style={styles.logoSmall} resizeMode="contain" /> : null}
         <View style={{ flex: 1 }}>
           <Text style={styles.brandTitle}>{config.title}</Text>
-          <Text style={styles.brandSub} numberOfLines={1}>{config.subtitle}</Text>
+          <Text style={styles.brandSub} numberOfLines={1}>{LF("subtitle", config.subtitle)}</Text>
         </View>
         {streak > 0 ? <View style={styles.streakBadge}><Text style={styles.streakText}>🔥 {streak} {L("streak")}</Text></View> : null}
       </View>
@@ -478,13 +493,13 @@ export function Trainer({ config }: { config: TrainerConfig }) {
               <Text style={styles.primaryText}>{LF("startFree", "▶  Start free test · 10 questions")}</Text>
             </Pressable>
             <Pressable style={[styles.secondary, { borderColor: config.accent }]} onPress={() => startQuiz("mock", L("mock"), config.bank)}>
-              <Text style={[styles.secondaryText, { color: config.accent }]}>{L("mockStart")} · {config.examCount} {LF("questions", "questions")} · {config.examMinutes} min</Text>
+              <Text style={[styles.secondaryText, { color: config.accent }]}>{L("mockStart")} · {config.examCount} {LF("questionsWord", "questions")} · {config.examMinutes} min</Text>
             </Pressable>
             {config.killer ? (
               <Pressable style={[styles.killerCard, { backgroundColor: config.accent }]} onPress={() => setTab("killer")}>
                 <Text style={styles.killerIcon}>{config.killer.icon}</Text>
                 <Text style={styles.killerTitle}>{config.killer.label} — {L("free")}</Text>
-                <Text style={styles.killerSub}>{config.killer.sub}</Text>
+                <Text style={styles.killerSub}>{LF("killerSub", config.killer.sub)}</Text>
               </Pressable>
             ) : null}
             <View style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]}>
@@ -526,7 +541,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
             </Pressable>
             <Pressable style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("flashcards", L("flashcards"), config.bank.slice(0, 20))}>
               <Text style={styles.cardTitle}>{L("flashcards")}</Text>
-              <Text style={styles.dim}>20 {LF("questions", "questions")}</Text>
+              <Text style={styles.dim}>20 {LF("questionsWord", "questions")}</Text>
             </Pressable>
             <Text style={styles.section}>{L("accuracyByTopic")}</Text>
             {perTopic().map((t) => (
@@ -555,7 +570,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
               config.topics.map((t) => (
                 <Pressable key={t} style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("practice", t, config.bank.filter((q) => q.topic === t))}>
                   <Text style={styles.cardTitle}>{t}</Text>
-                  <Text style={styles.dim}>{config.bank.filter((q) => q.topic === t).length} {LF("questions", "questions")}</Text>
+                  <Text style={styles.dim}>{config.bank.filter((q) => q.topic === t).length} {LF("questionsWord", "questions")}</Text>
                 </Pressable>
               ))
             )}
@@ -612,13 +627,13 @@ export function Trainer({ config }: { config: TrainerConfig }) {
               return (
                 <Pressable key={t} style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("practice", t, pool)}>
                   <Text style={styles.cardTitle}>{t}</Text>
-                  <Text style={styles.dim}>{pool.length} {LF("questions", "questions")}</Text>
+                  <Text style={styles.dim}>{pool.length} {LF("questionsWord", "questions")}</Text>
                 </Pressable>
               );
             })}
             <Pressable style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("practice", L("mistakes"), config.bank.filter((q) => (progress[q.id]?.wrong ?? 0) > 0))}>
               <Text style={styles.cardTitle}>{L("mistakes")}</Text>
-              <Text style={styles.dim}>{config.bank.filter((q) => (progress[q.id]?.wrong ?? 0) > 0).length} {LF("questions", "questions")}</Text>
+              <Text style={styles.dim}>{config.bank.filter((q) => (progress[q.id]?.wrong ?? 0) > 0).length} {LF("questionsWord", "questions")}</Text>
             </Pressable>
             <Pressable style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("practice", L("bookmarks"), config.bank.filter((q) => state.bookmarks.includes(q.id)))}>
               <Text style={styles.cardTitle}>{L("bookmarks")} ({state.bookmarks.length})</Text>
@@ -642,7 +657,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
           <View>
             <Text style={styles.hero}>{L("mock")}</Text>
             <View style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]}>
-              <Text style={styles.cardTitle}>{config.examCount} {LF("questions", "questions")} · {config.examMinutes} min · {LF("passMark", "pass")} {config.passMark}</Text>
+              <Text style={styles.cardTitle}>{config.examCount} {LF("questionsWord", "questions")} · {config.examMinutes} min · {LF("passMark", "pass")} {config.passMark}</Text>
               <Text style={styles.dim}>{L("examInfo")}</Text>
             </View>
             <Pressable style={[styles.primary, { backgroundColor: config.accent }]} onPress={() => startQuiz("mock", L("mock"), config.bank)}>
@@ -828,7 +843,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
                   <Text style={styles.primaryText}>{preview ? "✓ Preview unlocked" : `${L("unlock")} (preview)`}</Text>
                 </Pressable>
               ) : null}
-              <Text style={[styles.dim, { marginTop: 8 }]}>{L("previewNote")}</Text>
+              {!purchasesReady && !isPro ? <Text style={[styles.dim, { marginTop: 8 }]}>{L("previewNote")}</Text> : null}
             </View>
             <Text style={styles.section}>{L("reset")}</Text>
             {confirmReset ? (

@@ -29,6 +29,8 @@ export interface QuizAnswer {
   questionId: string;
   topic: string;
   correct: boolean;
+  /** False when the question was never picked (practice exit / mock blank). */
+  answered?: boolean;
 }
 
 export interface QuizResult {
@@ -50,6 +52,10 @@ interface QuizProps {
   explain?: (q: QuizQuestion) => { explanation: string; translation: string; keyword: string } | null;
   onFinish: (r: QuizResult) => void;
   onExit: () => void;
+  /** Called once per question in practice/flashcards when first answered,
+   * so progress counts immediately — exiting a long Learn topic early
+   * must not lose the answers already given (Sauce Labs finding). */
+  onAnswer?: (a: QuizAnswer) => void;
 }
 
 function shuffleChoices(q: QuizQuestion): { order: number[]; q: QuizQuestion } {
@@ -61,7 +67,7 @@ function shuffleChoices(q: QuizQuestion): { order: number[]; q: QuizQuestion } {
   return { order, q };
 }
 
-export function Quiz({ questions, mode, title, timeLimitSec, accent, labels, lang, renderExtra, explain, onFinish, onExit }: QuizProps) {
+export function Quiz({ questions, mode, title, timeLimitSec, accent, labels, lang, renderExtra, explain, onFinish, onExit, onAnswer }: QuizProps) {
   const prepared = useMemo(() => questions.map(shuffleChoices), [questions]);
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState<Record<number, number>>({});
@@ -96,7 +102,8 @@ export function Quiz({ questions, mode, title, timeLimitSec, accent, labels, lan
     return {
       questionId: p.q.id,
       topic: p.q.topic,
-      correct: pick !== undefined && p.order[pick] === p.q.correct,
+      correct: pick !== undefined && pick >= 0 && p.order[pick] === p.q.correct,
+      answered: pick !== undefined,
     };
   });
   const answeredCount = Object.keys(picked).length;
@@ -108,11 +115,19 @@ export function Quiz({ questions, mode, title, timeLimitSec, accent, labels, lan
     onFinish({ correct, total: prepared.length, durationSec: Math.round((Date.now() - startRef.current) / 1000), answers });
   }
 
+  const reportedRef = useRef<Set<number>>(new Set());
+  function reportAnswer(at: number, correct: boolean) {
+    if (isMock || reportedRef.current.has(at)) return;
+    reportedRef.current.add(at);
+    const q = prepared[at].q;
+    onAnswer?.({ questionId: q.id, topic: q.topic, correct, answered: true });
+  }
   function pick(i: number) {
     if (mode === "flashcards") return;
     if (isMock) {
       setPicked((p) => ({ ...p, [idx]: i }));
     } else {
+      if (picked[idx] === undefined) reportAnswer(idx, cur.order[i] === cur.q.correct);
       setPicked((p) => ({ ...p, [idx]: i }));
       setRevealed((r) => ({ ...r, [idx]: true }));
     }
@@ -228,10 +243,10 @@ export function Quiz({ questions, mode, title, timeLimitSec, accent, labels, lan
                 {q.citation ? <Text style={styles.cite}>{q.citation}</Text> : null}
                 {mode === "flashcards" ? (
                   <View style={styles.gradeRow}>
-                    <Pressable style={[styles.gradeBtn, { backgroundColor: "#177245" }]} onPress={() => { setPicked((p) => ({ ...p, [idx]: cur.order.indexOf(q.correct) })); next(); }}>
+                    <Pressable style={[styles.gradeBtn, { backgroundColor: "#177245" }]} onPress={() => { reportAnswer(idx, true); setPicked((p) => ({ ...p, [idx]: cur.order.indexOf(q.correct) })); next(); }}>
                       <Text style={styles.primaryText}>{L("knewIt", "I knew it")}</Text>
                     </Pressable>
-                    <Pressable style={[styles.gradeBtn, { backgroundColor: "#b91c1c" }]} onPress={() => { setPicked((p) => ({ ...p, [idx]: -1 })); next(); }}>
+                    <Pressable style={[styles.gradeBtn, { backgroundColor: "#b91c1c" }]} onPress={() => { reportAnswer(idx, false); setPicked((p) => ({ ...p, [idx]: -1 })); next(); }}>
                       <Text style={styles.primaryText}>{L("stillLearning", "Still learning")}</Text>
                     </Pressable>
                   </View>

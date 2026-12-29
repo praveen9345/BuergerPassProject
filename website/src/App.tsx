@@ -197,7 +197,7 @@ export function App() {
             <span className="min-w-0">
               <span className="serif block text-base font-bold leading-tight sm:hidden">Einbürgerungstest</span>
               <span className="serif hidden truncate text-base font-bold leading-tight sm:block sm:text-lg">Einbürgerungstest Trainer</span>
-              <span className="hidden text-[11px] font-semibold text-[var(--dim)] sm:block">310 Fragen · 33 · 60 Min · ab 17 bestanden</span>
+              <span className="hidden text-[11px] font-semibold text-[var(--dim)] sm:block">310 {t.questionsWord} · 33 · 60 {t.minutes} · {t.passLine}</span>
             </span>
           </button>
           <button type="button" onClick={startMock} className="shrink-0 rounded-full bg-[var(--accent)] px-4 py-2.5 text-sm font-bold text-[var(--on-accent)] shadow-sm">

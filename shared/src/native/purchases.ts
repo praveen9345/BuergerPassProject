@@ -205,21 +205,19 @@ export async function clearVoucherCode(): Promise<void> {
 // detected locally. The proper fix is App Store receipt validation
 // (iOS) / Play purchase history (Android) via a server — still missing,
 // see app/PAYMENT-V1.1.md. Do not claim this covers that case.
-export async function detectPaidDownloadUnlock(storageKey: string): Promise<boolean> {
+export async function detectPaidDownloadUnlock(_storageKey: string): Promise<boolean> {
+  // FIX 29 Dec 2026 (Sauce Labs iPhone test): the old check ran on EVERY
+  // launch and treated any saved progress/settings as a v1.0 paid
+  // download — so every free v1.1+ user who used the app and relaunched
+  // became "Pro — paid download, unlocked" forever and never saw Buy.
+  // Saved state cannot distinguish a paid v1.0 install from a free
+  // v1.3 install. Only the already-persisted flag counts now: v1.0
+  // buyers who opened v1.1–v1.3 already have it set and stay unlocked;
+  // new free installs are never auto-unlocked. A v1.0 buyer jumping
+  // straight to this version is a support case (markPaidDownloadUnlocked),
+  // which is the honest trade-off vs giving Pro away to everyone.
   try {
-    const flag = await AsyncStorage.getItem(PAID_DOWNLOAD_FLAG_KEY);
-    if (flag === "1") return true;
-    const raw = await AsyncStorage.getItem(storageKey);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as { progress?: Record<string, unknown>; settings?: Record<string, unknown> };
-    const hasData =
-      !!parsed &&
-      (Object.keys(parsed.progress ?? {}).length > 0 || Object.keys(parsed.settings ?? {}).length > 0);
-    if (hasData) {
-      await AsyncStorage.setItem(PAID_DOWNLOAD_FLAG_KEY, "1");
-      return true;
-    }
-    return false;
+    return (await AsyncStorage.getItem(PAID_DOWNLOAD_FLAG_KEY)) === "1";
   } catch {
     return false;
   }

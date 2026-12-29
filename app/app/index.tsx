@@ -64,31 +64,43 @@ const EXPLAIN_TEMPLATES: Record<string, (correct: string) => string> = {
 // 6 languages for all 460 questions, so the claim is now true.
 const HONEST: Record<string, Record<string, string | string[]>> = {
   de: {
+    subtitle: "310 Fragen · 33 · 60 Min · ab 17 bestanden",
+    killerSub: "Kann ich jetzt den Antrag stellen — und was fehlt mir noch? Kostenlos.",
     onboardSub: "Wähle dein Bundesland – daraus kommen 3 deiner 33 Prüfungsfragen. Die Prüfung ist auf Deutsch; Erklärungen gibt es in 6 Sprachen.",
     chooseLang: "Hilfe-Sprache (Oberfläche)",
     proFeatures: ["Alle 310 Fragen + Bildfragen", "Erklärungen für alle 460 Fragen in 6 Sprachen", "Unbegrenzte Simulationen & Fehlertraining", "Offline, keine Werbung, kein Abo"],
   },
   en: {
+    subtitle: "310 questions · 33 · 60 min · pass at 17",
+    killerSub: "Can I apply now — and what am I still missing? Free.",
     onboardSub: "Pick your Bundesland – 3 of your 33 exam questions come from it. The exam is in German; explanations are in 6 languages.",
     chooseLang: "Help language (interface)",
     proFeatures: ["All 310 questions + picture questions", "Explanations for all 460 questions in 6 languages", "Unlimited mocks & mistake drill", "Offline, no ads, no subscription"],
   },
   uk: {
+    subtitle: "310 питань · 33 · 60 хв · складено від 17",
+    killerSub: "Чи можу я подавати зараз — і чого ще бракує? Безкоштовно.",
     onboardSub: "Оберіть свою землю – 3 з 33 питань іспиту саме про неї. Іспит німецькою; пояснення – 6 мовами.",
     chooseLang: "Мова допомоги (інтерфейс)",
     proFeatures: ["Усі 310 питань + питання з картинками", "Пояснення до всіх 460 питань 6 мовами", "Безлімітні пробні іспити та робота над помилками", "Офлайн, без реклами, без підписки"],
   },
   ar: {
+    subtitle: "310 سؤالاً · 33 · 60 دقيقة · النجاح من 17",
+    killerSub: "هل يمكنني التقديم الآن — وما الذي ينقصني؟ مجاناً.",
     onboardSub: "اختر ولايتك – 3 من أسئلة الامتحان الـ33 منها. الامتحان بالألمانية؛ الشرح بـ6 لغات.",
     chooseLang: "لغة المساعدة (الواجهة)",
     proFeatures: ["كل الأسئلة الـ310 + أسئلة الصور", "شرح لكل الأسئلة الـ460 بـ6 لغات", "امتحانات تجريبية وتدرّب على الأخطاء بلا حدود", "دون اتصال، بدون إعلانات، بدون اشتراك"],
   },
   tr: {
+    subtitle: "310 soru · 33 · 60 dk · 17'den itibaren başarılı",
+    killerSub: "Şimdi başvurabilir miyim — neyim eksik? Ücretsiz.",
     onboardSub: "Eyaletini seç – 33 sınav sorusunun 3'ü oradan gelir. Sınav Almanca; açıklamalar 6 dilde.",
     chooseLang: "Yardım dili (arayüz)",
     proFeatures: ["310 sorunun tamamı + resimli sorular", "460 sorunun tamamına 6 dilde açıklama", "Sınırsız deneme ve hata çalışması", "Çevrimdışı, reklamsız, aboneliksiz"],
   },
   ru: {
+    subtitle: "310 вопросов · 33 · 60 мин · сдано от 17",
+    killerSub: "Могу ли я подавать сейчас — и чего не хватает? Бесплатно.",
     onboardSub: "Выберите свою землю – 3 из 33 вопросов экзамена именно о ней. Экзамен на немецком; объяснения – на 6 языках.",
     chooseLang: "Язык помощи (интерфейс)",
     proFeatures: ["Все 310 вопросов + вопросы с картинками", "Объяснения ко всем 460 вопросам на 6 языках", "Безлимитные пробные экзамены и работа над ошибками", "Офлайн, без рекламы, без подписки"],

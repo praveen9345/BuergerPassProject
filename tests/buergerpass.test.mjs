@@ -296,3 +296,61 @@ test("perf: timers/listeners cleaned up in website + app sources", () => {
   const trainer = read("shared/src/native/Trainer.tsx");
   assert.doesNotMatch(trainer, /setInterval\((?![\s\S]{0,200}clearInterval)/);
 });
+
+// ---------- 11. Sauce Labs iPhone findings 29 Dec 2026 (regressions) ----------
+test("pass lines: 15 = Leben in Deutschland, 17 = citizenship, all 6 langs, app+web", () => {
+  // Official BAMF: LiD passed at 15/33; citizenship needs 17/33
+  // (EinbTestV §1(3)). Sauce report narration swapped them; code was
+  // correct — this locks the mapping so it can never swap in source.
+  const sharedGuide = read("shared/src/guide.ts");
+  for (const src of [sharedGuide, read("website/src/guide.ts")]) {
+    for (const l of LANGS) {
+      assert.match(GUIDE[l].line15, /15/, `${l} line15 number`);
+      assert.match(GUIDE[l].line15, /Leben in Deutschland/, `${l} line15 label`);
+      assert.match(GUIDE[l].line17, /17/, `${l} line17 number`);
+      assert.doesNotMatch(GUIDE[l].line17, /Leben in Deutschland/, `${l} line17 label`);
+    }
+    assert.ok(src.length > 0);
+  }
+  const trainer = read("shared/src/native/Trainer.tsx");
+  assert.ok(trainer.indexOf("line15}") < trainer.indexOf("line17}"), "15 line renders before 17 line");
+  assert.match(trainer, /result\.correct >= 15[\s\S]{0,120}line15/);
+  assert.match(trainer, /result\.correct >= 17[\s\S]{0,120}line17/);
+});
+test("paywall: saved progress alone never unlocks Pro (paid-download flag only)", () => {
+  const src = read("shared/src/native/purchases.ts");
+  const fn = src.split("export async function detectPaidDownloadUnlock")[1].split("export async function markPaidDownloadUnlocked")[0].replace(/\/\/.*$/gm, "");
+  assert.match(fn, /PAID_DOWNLOAD_FLAG_KEY/);
+  assert.doesNotMatch(fn, /progress|settings|hasData|setItem/, "no auto-unlock from saved state");
+  const trainer = read("shared/src/native/Trainer.tsx");
+  assert.match(trainer, /preview && !purchasesReady/, "preview unlock inert when store configured");
+  assert.match(trainer, /!purchasesReady && !isPro \? <Text[^>]*>\{L\("previewNote"\)\}/, "preview note hidden in store build");
+});
+test("i18n: no hardcoded German/English header, subtitle or questions word", () => {
+  const trainer = read("shared/src/native/Trainer.tsx");
+  assert.doesNotMatch(trainer, /LF\("questions"/, "questionsWord key, not missing questions key");
+  assert.match(trainer, /LF\("questionsWord", "questions"\)/);
+  assert.match(trainer, /LF\("subtitle", config\.subtitle\)/);
+  assert.match(trainer, /LF\("killerSub", config\.killer\.sub\)/);
+  const idx = read("app/app/index.tsx");
+  for (const l of LANGS) {
+    assert.match(idx, new RegExp(`${l}: \\{[\\s\\S]{0,200}subtitle:`), `${l} subtitle`);
+    assert.match(idx, new RegExp(`${l}: \\{[\\s\\S]{0,400}killerSub:`), `${l} killerSub`);
+  }
+  assert.match(idx, /subtitle: "310 سؤالاً/, "Arabic subtitle is Arabic");
+  const web = read("website/src/App.tsx");
+  assert.doesNotMatch(web, /310 Fragen · 33 · 60 Min · ab 17 bestanden</, "web header localized");
+  assert.match(web, /310 \{t\.questionsWord\}/);
+  for (const l of LANGS) assert.ok(STR[l].questionsWord.trim(), `${l} questionsWord`);
+  assert.match(STR.ar.questionsWord, /[\u0600-\u06FF]/);
+});
+test("progress: Learn answers count immediately, unanswered practice not wrong", () => {
+  const quiz = read("shared/src/native/Quiz.tsx");
+  assert.match(quiz, /onAnswer\?\.\(/);
+  assert.match(quiz, /answered: pick !== undefined/);
+  assert.match(quiz, /if \(isMock \|\| reportedRef\.current\.has\(at\)\) return;/, "mock not pre-recorded, no double count");
+  const trainer = read("shared/src/native/Trainer.tsx");
+  assert.match(trainer, /onAnswer=\{\(a\) => \{ void recordOne\(a\); \}\}/);
+  assert.match(trainer, /a\.answered === false && session\?\.kind === "quiz" && session\.mode !== "mock"/);
+  assert.match(trainer, /recordedRef\.current\.has\(a\.questionId\)\) continue;/, "finish dedupes per-answer records");
+});
