@@ -249,9 +249,9 @@ test("pricing: EUR 4.99 launch / 6.99 full consistent app + website + store text
   const appJson = json("app/app.json");
   assert.equal(appJson.expo.extra.priceEurLaunch, 4.99);
   assert.equal(appJson.expo.extra.priceEurFull, 6.99);
-  assert.equal(appJson.expo.version, "1.3.0");
-  assert.equal(appJson.expo.ios.buildNumber, "8");
-  assert.equal(appJson.expo.android.versionCode, 8);
+  assert.equal(appJson.expo.version, "1.3.1");
+  assert.equal(appJson.expo.ios.buildNumber, "9");
+  assert.equal(appJson.expo.android.versionCode, 9);
   const listing = read("APP-STORE-LISTING.md");
   assert.match(listing, /€4\.99/);
   assert.match(listing, /23 Mar 2027/);
