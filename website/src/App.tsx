@@ -470,11 +470,13 @@ export function App() {
             </div>
             <div className="text-xs">
               <p className="font-bold text-[var(--text)]">Impressum &amp; Datenschutz</p>
-              <p className="mt-1">app.desk · <a href="mailto:app.desk@ik.me" className="underline">app.desk@ik.me</a></p>
+              <p className="mt-1">QrSortable · Einzelunternehmen · Nisha Das, Fahlenbacher Str. 33, 85296 Rohrbach, Germany · <a href="mailto:app.desk@ik.me" className="underline">app.desk@ik.me</a></p>
               <p className="mt-1">
                 <a href="/datenschutz/" className="underline">Datenschutzerklärung</a>
                 {" · "}
                 <a href="/impressum/" className="underline">Impressum</a>
+                {" · "}
+                <a href="/agb/" className="underline">AGB / Terms</a>
               </p>
               <p className="mt-1">{lang === "de" ? "Dein Fortschritt bleibt nur auf deinem Gerät. Kein Tracking, keine Werbung, kein Konto." : "Your progress is stored only on your device. No tracking, no ads, no account."}</p>
               <p className="mt-2">{lang === "de" ? "App für iOS & Android bald verfügbar — die Webversion funktioniert bereits." : "iOS & Android app coming soon — the web version already works."}</p>
