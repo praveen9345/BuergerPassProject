@@ -248,7 +248,7 @@ eq(localeFor("xx-YY"), "de_DE", "locale unknown falls back to de_DE");
 
 // 10. i18n parity of all NEW keys across the 6 languages (no empty strings).
 {
-  const NEW_KEYS = ["payEmailLabel", "payEmailPlaceholder", "payWithMollie", "payError", "payFailed", "payCanceled", "paySuccess", "restoreTitle", "restoreButton", "restoreNotFound", "deviceLimit", "removeDevice", "payingRedirect", "devices", "launchPriceNote"];
+  const NEW_KEYS = ["payEmailLabel", "payEmailPlaceholder", "payWithMollie", "payError", "payFailed", "payCanceled", "paySuccess", "restoreTitle", "restoreButton", "restoreNotFound", "deviceLimit", "removeDevice", "payingRedirect", "devices", "launchPriceNote", "lifetimeActivePaid"];
   const langs = ["de", "en", "uk", "ar", "tr", "ru"];
   for (const l of langs) {
     for (const k of NEW_KEYS) {
@@ -329,6 +329,65 @@ eq(localeFor("xx-YY"), "de_DE", "locale unknown falls back to de_DE");
   ok(text.includes("/api/pay/create"), "worker bundle contains create route");
   ok(text.includes("/api/pay/webhook"), "worker bundle contains webhook route");
   ok(!text.includes("MOLLIE_API_KEY="), "worker bundle has no hard-coded key");
+}
+
+// 13. Language switch applies immediately (regression: Dec 31, 2026 —
+// Settings language buttons only changed local draft state; the UI text
+// only changed after pressing Save, and the choice was lost on navigation
+// because Settings remounts with the unchanged app language).
+{
+  const appSrc = fs.readFileSync(path.join(web, "src/App.tsx"), "utf8");
+  const settingsStart = appSrc.indexOf("function Settings(");
+  const settingsEnd = appSrc.indexOf("function Onboarding(", settingsStart);
+  const settingsSrc = appSrc.slice(settingsStart, settingsEnd);
+  ok(settingsStart > 0 && settingsEnd > settingsStart, "Settings component found in App.tsx");
+  const langBtn = settingsSrc.match(/LANGS\.map\(\(x\) => \([\s\S]*?<button[^>]*onClick=\{([^}]*)\}/);
+  ok(!!langBtn, "Settings language button found");
+  const handler = langBtn?.[1] ?? "";
+  ok(/onSave\(/.test(handler) || /onLang\(/.test(handler), "Settings language button applies immediately (calls onSave/onLang), not just setL");
+  ok(!/^\s*\(\) => setL\(x\.code\)\s*$/.test(handler), "Settings language button does not only set local draft state");
+  // App must pass a Settings onSave that updates the live language AND persists it.
+  const appOnSave = appSrc.match(/<Settings[\s\S]*?onSave=\{([^}]*)\}/);
+  ok(!!appOnSave, "App passes onSave to Settings");
+  ok(/setLangOverride/.test(appOnSave?.[1] ?? ""), "App Settings onSave sets the live language override");
+  ok(/saveSettings\.mutate/.test(appOnSave?.[1] ?? ""), "App Settings onSave persists settings");
+  // Persistence half: saved language survives a getState round-trip.
+  const apiEntry = path.join(here, ".api-entry.ts");
+  const apiOut = path.join(here, ".api-bundle.cjs");
+  fs.writeFileSync(apiEntry, `export { api } from "../src/api";\n`);
+  execFileSync(path.join(web, "node_modules/.bin/esbuild"), [apiEntry, "--bundle", "--platform=node", "--format=cjs", `--outfile=${apiOut}`], { stdio: "pipe" });
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); },
+  };
+  const { api } = await import(apiOut);
+  await api.saveSettings({ bundesland: "Berlin", language: "ar", examDate: null, onboarded: true });
+  const st = await api.getState({});
+  eq(st.language, "ar", "saved language ar survives getState (localStorage round-trip)");
+  store.set("german-static-v1:state", JSON.stringify({ language: "xx" }));
+  const st2 = await api.getState({});
+  eq(st2.language, "de", "invalid stored language falls back to de");
+  fs.rmSync(apiEntry, { force: true }); fs.rmSync(apiOut, { force: true });
+}
+
+// 14. Paid users never see the "(preview)" label (regression: Dec 31, 2026 —
+// the Mollie-paid flow set the same `unlocked` flag as the free preview,
+// so paying users saw "Lifetime active (preview)").
+{
+  const langs = ["de", "en", "uk", "ar", "tr", "ru"];
+  const previewWords = { de: "Vorschau", en: "preview", uk: "попередній перегляд", ar: "معاينة", tr: "önizleme", ru: "предпросмотр" };
+  for (const l of langs) {
+    ok(STR[l].lifetimeActivePaid !== STR[l].lifetimeActive, `i18n ${l}.lifetimeActivePaid differs from the preview label`);
+    ok(!STR[l].lifetimeActivePaid.includes(previewWords[l]), `i18n ${l}.lifetimeActivePaid has no preview word`);
+    ok(STR[l].lifetimeActivePaid.includes("✓"), `i18n ${l}.lifetimeActivePaid keeps the check mark`);
+  }
+  const appSrc = fs.readFileSync(path.join(web, "src/App.tsx"), "utf8");
+  ok(appSrc.includes("lifetimeActivePaid"), "App uses lifetimeActivePaid somewhere");
+  ok(/paidEmail \? t\.lifetimeActivePaid : t\.lifetimeActive/.test(appSrc), "pro card / Settings show the paid label when paidEmail is set");
+  ok(/paid \? t\.lifetimeActivePaid : t\.lifetimeActive/.test(appSrc), "Paywall shows the paid label when paid");
+  ok(/paid=\{!!data\.paidEmail\}/.test(appSrc), "App passes paid into Paywall");
 }
 
 fs.rmSync(entry, { force: true }); fs.rmSync(out, { force: true });

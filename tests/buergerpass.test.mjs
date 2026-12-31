@@ -365,3 +365,47 @@ test("progress: Learn answers count immediately, unanswered practice not wrong",
   assert.match(trainer, /a\.answered === false && session\?\.kind === "quiz" && session\.mode !== "mock"/);
   assert.match(trainer, /recordedRef\.current\.has\(a\.questionId\)\) continue;/, "finish dedupes per-answer records");
 });
+
+// ---------- 12. Learner bank 310, not catalogue 460 (deep test Dec 31, 2026) ----------
+// Bug: the app counted readiness / "seen" against the full 460 catalogue
+// while the product promises 310 questions per learner, so a learner who
+// finished all 310 of their own questions only ever reached 74% readiness
+// — and practice drills could show the other 15 states' questions.
+test("learner bank: readiness + seen count the learner's 310, not the 460 catalogue", () => {
+  const trainer = read("shared/src/native/Trainer.tsx");
+  assert.match(trainer, /myBank = useMemo\(\s*\(\) => \(config\.stateTopic/, "learner bank derived once");
+  assert.match(trainer, /bankSize: myBank\.length/, "readiness denominator is the learner bank");
+  assert.doesNotMatch(trainer, /bankSize: config\.bank\.length/);
+  assert.match(trainer, /const seen = myBank\.filter\(\(q\) => progress\[q\.id\]\)\.length/, "seen counts learner-bank progress only");
+  assert.match(trainer, /const mastered = myBank\.filter/, "mastered counts learner-bank progress only");
+  assert.match(trainer, /\{seen\} \/ \{myBank\.length\}/, "seen display uses the learner bank size");
+  assert.doesNotMatch(trainer, /\{seen\} \/ \{config\.bank\.length\}/);
+  // Behaviour: finishing all 310 of your own questions is 100% readiness.
+  assert.equal(readiness({ seen: 310, bankSize: 310, masteredTwice: 310, bestMockCorrect: 33, mockTotal: 33 }), 100);
+  assert.ok(readiness({ seen: 310, bankSize: 460, masteredTwice: 310, bestMockCorrect: 33, mockTotal: 33 }) < 100, "460 denominator can never reach 100");
+});
+test("learner bank: practice pools draw from myBank, never the full catalogue", () => {
+  const trainer = read("shared/src/native/Trainer.tsx");
+  assert.ok(trainer.includes("shuffle(myBank).slice(0, 10)"), "diagnostic draws from myBank");
+  assert.ok(trainer.includes('startQuiz("practice", LF("dueReview"'), "due drill exists");
+  assert.ok(trainer.includes("myBank.filter((q) => {"), "due drill filters myBank");
+  assert.ok(trainer.includes("myBank.filter((q) => q.topic === weakest.topic)"), "weakest-topic drill filters myBank");
+  assert.ok(trainer.includes('myBank.slice(0, 20)'), "flashcards draw from myBank");
+  assert.ok(trainer.includes("const pool = myBank.filter((q) => q.topic === t)"), "practice topic pools use myBank");
+  assert.ok(trainer.includes("myBank.filter((q) => q.text.toLowerCase()"), "search covers myBank only");
+  assert.ok(trainer.includes("myBank.filter((q) => (progress[q.id]?.wrong ?? 0) > 0)"), "mistake drill filters myBank");
+  assert.ok(trainer.includes("myBank.filter((q) => state.bookmarks.includes(q.id))"), "bookmarks drill filters myBank");
+  assert.ok(trainer.includes("const total = myBank.filter((q) => q.topic === t).length"), "perTopic totals use myBank");
+  assert.doesNotMatch(trainer, /shuffle\(config\.bank\)\.slice\(0, 10\)/, "diagnostic no longer draws the full bank");
+  assert.doesNotMatch(trainer, /config\.bank\.slice\(0, 20\)/, "flashcards no longer take the full bank head");
+  assert.doesNotMatch(trainer, /config\.bank\.filter\(\(q\) => q\.topic === t\)/, "no full-bank topic pool remains");
+});
+test("onboarding: cannot start without a Bundesland (no mixed-state mocks)", () => {
+  const trainer = read("shared/src/native/Trainer.tsx");
+  const onb = trainer.split("if (!onboarded && config.states)")[1].split("const tabs:")[0];
+  assert.match(onb, /disabled=\{!bundesland\}/, "start button disabled until a state is picked");
+  assert.match(onb, /pickStateFirst/, "start button explains why it is disabled");
+  assert.match(trainer, /if \(config\.stateTopic && !bundesland\)/, "mock refuses to draw with no Bundesland (legacy state)");
+  const content = json("app/assets/content.json");
+  for (const l of LANGS) assert.ok(content.str[l].pickStateFirst?.trim().length > 0, `${l} pickStateFirst`);
+});

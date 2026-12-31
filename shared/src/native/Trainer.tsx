@@ -161,6 +161,18 @@ export function Trainer({ config }: { config: TrainerConfig }) {
   // raw keys like "loading" in a few places for exactly this reason.
   const LF = (k: string, fb: string) => labels[k] ?? EN_FALLBACK[k] ?? fb;
   const rtl = config.languages.find((l) => l.code === lang)?.rtl ?? false;
+  // The learner's 310: 300 general + the 10 of their Bundesland — the same
+  // my310 the website uses. Practice, readiness and "seen" all count
+  // against 310, never the full 460 catalogue. (Bug Dec 31, 2026: readiness
+  // capped at 74% because bankSize was config.bank.length = 460, and drills
+  // could show the other 15 states' questions.) With no stateTopic (e.g.
+  // Part 107) the learner bank is the whole bank.
+  const myBank = useMemo(
+    () => (config.stateTopic
+      ? config.bank.filter((q) => q.topic !== config.stateTopic || (q as any).state === bundesland)
+      : config.bank),
+    [config, bundesland],
+  );
   // v1.1 gate: full app = RevenueCat "lifetime" entitlement OR the
   // clearly-labelled preview unlock OR a v1.0 paid download — AND, for
   // the two paid paths, this device must be within the 5-device limit.
@@ -221,14 +233,14 @@ export function Trainer({ config }: { config: TrainerConfig }) {
   }
 
   const progress = state.progress;
-  const seen = Object.keys(progress).length;
-  const mastered = Object.values(progress).filter((p) => p.streak >= 2).length;
+  const seen = myBank.filter((q) => progress[q.id]).length;
+  const mastered = myBank.filter((q) => (progress[q.id]?.streak ?? 0) >= 2).length;
   const bestMock = state.mocks.length ? Math.max(...state.mocks.map((m) => m.score)) : 0;
-  const readyPct = readiness({ seen, bankSize: config.bank.length, masteredTwice: mastered, bestMockCorrect: bestMock, mockTotal: config.examCount });
-  const correctTotal = Object.values(progress).reduce((a, p) => a + p.correct, 0);
-  const seenTotal = Object.values(progress).reduce((a, p) => a + p.seen, 0);
+  const readyPct = readiness({ seen, bankSize: myBank.length, masteredTwice: mastered, bestMockCorrect: bestMock, mockTotal: config.examCount });
+  const correctTotal = myBank.reduce((a, q) => a + (progress[q.id]?.correct ?? 0), 0);
+  const seenTotal = myBank.reduce((a, q) => a + (progress[q.id]?.seen ?? 0), 0);
   const accuracy = seenTotal ? Math.round((correctTotal / seenTotal) * 100) : 0;
-  const due = Object.values(progress).filter((p) => p.dueAt <= Date.now()).length;
+  const due = myBank.filter((q) => progress[q.id] && progress[q.id].dueAt <= Date.now()).length;
   // Day streak (web parity): consecutive days with at least one session.
   const streak = useMemo(() => {
     const days = new Set(state.attempts.map((a) => new Date(a.createdAt).toDateString()));
@@ -255,6 +267,14 @@ export function Trainer({ config }: { config: TrainerConfig }) {
     }
     setNotice("");
     if (mode === "mock") {
+      // Legacy state (onboarded before the Bundesland guard below): never
+      // draw a mock from mixed states — send the learner to Settings to
+      // pick their Bundesland first.
+      if (config.stateTopic && !bundesland) {
+        setNotice(LF("pickStateFirst", "Pick your Bundesland first — 3 of your 33 exam questions come from it."));
+        setTab("settings");
+        return;
+      }
       const today = new Date().toDateString();
       const mocksUsed = config.freeMockPerDay
         ? state.mocks.filter((m) => new Date(m.createdAt).toDateString() === today).length
@@ -279,7 +299,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
 
   /** Free 10-question diagnostic (web parity): "how ready am I right now?" */
   function startDiagnostic() {
-    startQuiz("practice", LF("diagnostic", "Free diagnostic · 10 questions"), shuffle(config.bank).slice(0, 10));
+    startQuiz("practice", LF("diagnostic", "Free diagnostic · 10 questions"), shuffle(myBank).slice(0, 10));
   }
 
   /** Chart gauntlet (web parity, Part 107): 15 chart questions in a row. */
@@ -289,7 +309,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
 
   /** SRS due drill: questions due for review right now. */
   function startDue() {
-    startQuiz("practice", LF("dueReview", "Due for review"), config.bank.filter((q) => {
+    startQuiz("practice", LF("dueReview", "Due for review"), myBank.filter((q) => {
       const p = progress[q.id];
       return p && p.dueAt <= Date.now();
     }));
@@ -300,7 +320,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
     const rows = perTopic().filter((t) => t.seen > 0).sort((a, b) => a.pct - b.pct);
     const weakest = rows[0];
     if (!weakest) { startDiagnostic(); return; }
-    startQuiz("practice", weakest.topic, config.bank.filter((q) => q.topic === weakest.topic));
+    startQuiz("practice", weakest.topic, myBank.filter((q) => q.topic === weakest.topic));
   }
 
   const recordedRef = useRef<Set<string>>(new Set());
@@ -330,12 +350,12 @@ export function Trainer({ config }: { config: TrainerConfig }) {
   function perTopic() {
     return config.topics.map((t) => {
       const ps = Object.values(progress).filter((p) => {
-        const q = config.bank.find((b) => b.id === p.questionId);
+        const q = myBank.find((b) => b.id === p.questionId);
         return q?.topic === t;
       });
       const c = ps.reduce((a, p) => a + p.correct, 0);
       const s = ps.reduce((a, p) => a + p.seen, 0);
-      const total = config.bank.filter((q) => q.topic === t).length;
+      const total = myBank.filter((q) => q.topic === t).length;
       return { topic: t, pct: s ? Math.round((c / s) * 100) : 0, seen: ps.length, total };
     });
   }
@@ -430,8 +450,8 @@ export function Trainer({ config }: { config: TrainerConfig }) {
               </Pressable>
             ))}
           </View>
-          <Pressable
-            style={[styles.primary, { backgroundColor: config.accent, marginTop: 24 }]}
+          <Pressable style={[styles.primary, { backgroundColor: config.accent, marginTop: 24, opacity: bundesland ? 1 : 0.5 }]}
+            disabled={!bundesland}
             onPress={async () => {
               const n = { ...state, settings: { ...state.settings, language: lang, bundesland, onboarded: true } };
               await persist(n);
@@ -440,6 +460,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
           >
             <Text style={styles.primaryText}>{LF("startNow", "Start learning →")}</Text>
           </Pressable>
+          {!bundesland ? <Text style={[styles.dim, { marginTop: 8 }]}>{LF("pickStateFirst", "Pick your Bundesland first — 3 of your 33 exam questions come from it.")}</Text> : null}
           <Text style={[styles.dim, { marginTop: 16 }]}>{config.disclaimer}</Text>
         </ScrollView>
       </SafeAreaView>
@@ -492,7 +513,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
             <Pressable style={[styles.primary, { backgroundColor: config.accent }]} onPress={startDiagnostic}>
               <Text style={styles.primaryText}>{LF("startFree", "▶  Start free test · 10 questions")}</Text>
             </Pressable>
-            <Pressable style={[styles.secondary, { borderColor: config.accent }]} onPress={() => startQuiz("mock", L("mock"), config.bank)}>
+            <Pressable style={[styles.secondary, { borderColor: config.accent }]} onPress={() => startQuiz("mock", L("mock"), myBank)}>
               <Text style={[styles.secondaryText, { color: config.accent }]}>{L("mockStart")} · {config.examCount} {LF("questionsWord", "questions")} · {config.examMinutes} min</Text>
             </Pressable>
             {config.killer ? (
@@ -507,7 +528,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
             <Text style={styles.section}>{L("readiness")}</Text>
               <Text style={[styles.bigScore, { color: readyPct >= 70 ? "#177245" : config.accent }]}>{readyPct}%</Text>
               <View style={styles.bar}><View style={[styles.barFill, { width: `${readyPct}%`, backgroundColor: readyPct >= 70 ? "#177245" : config.accent }]} /></View>
-              <Text style={styles.dim}>{seen} / {config.bank.length} {L("seen")} · {mastered} ✓✓ · {L("mock")}: {bestMock}/{config.examCount}</Text>
+              <Text style={styles.dim}>{seen} / {myBank.length} {L("seen")} · {mastered} ✓✓ · {L("mock")}: {bestMock}/{config.examCount}</Text>
               <View style={styles.tiles}>
                 <View style={[styles.tile, { backgroundColor: config.surface2 }]}><Text style={styles.tileNum}>{seen}</Text><Text style={styles.dim}>{L("seen")}</Text></View>
                 <View style={[styles.tile, { backgroundColor: config.surface2 }]}><Text style={styles.tileNum}>{accuracy}%</Text><Text style={styles.dim}>{L("accuracy")}</Text></View>
@@ -539,7 +560,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
               <Text style={styles.cardTitle}>🎯 {LF("weakest", "Practise your weakest topic")}</Text>
               <Text style={styles.dim}>{LF("weakestSub", "One tap — we pick the topic you get wrong most.")}</Text>
             </Pressable>
-            <Pressable style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("flashcards", L("flashcards"), config.bank.slice(0, 20))}>
+            <Pressable style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("flashcards", L("flashcards"), myBank.slice(0, 20))}>
               <Text style={styles.cardTitle}>{L("flashcards")}</Text>
               <Text style={styles.dim}>20 {LF("questionsWord", "questions")}</Text>
             </Pressable>
@@ -568,9 +589,9 @@ export function Trainer({ config }: { config: TrainerConfig }) {
               ))
             ) : (
               config.topics.map((t) => (
-                <Pressable key={t} style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("practice", t, config.bank.filter((q) => q.topic === t))}>
+                <Pressable key={t} style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("practice", t, myBank.filter((q) => q.topic === t))}>
                   <Text style={styles.cardTitle}>{t}</Text>
-                  <Text style={styles.dim}>{config.bank.filter((q) => q.topic === t).length} {LF("questionsWord", "questions")}</Text>
+                  <Text style={styles.dim}>{myBank.filter((q) => q.topic === t).length} {LF("questionsWord", "questions")}</Text>
                 </Pressable>
               ))
             )}
@@ -611,19 +632,19 @@ export function Trainer({ config }: { config: TrainerConfig }) {
             {search.trim() ? (
               <View>
                 <Text style={styles.section}>{LF("searchResults", "Matching questions")}</Text>
-                {config.bank.filter((q) => q.text.toLowerCase().includes(search.trim().toLowerCase()) || q.id.toLowerCase() === search.trim().toLowerCase()).slice(0, 10).map((q) => (
+                {myBank.filter((q) => q.text.toLowerCase().includes(search.trim().toLowerCase()) || q.id.toLowerCase() === search.trim().toLowerCase()).slice(0, 10).map((q) => (
                   <Pressable key={q.id} style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("practice", q.topic, [q])}>
                     <Text style={styles.qSmall} numberOfLines={2}>{q.text}</Text>
                     <Text style={styles.dim}>{q.topic}{q.state ? ` · ${q.state}` : ""}</Text>
                   </Pressable>
                 ))}
-                {config.bank.filter((q) => q.text.toLowerCase().includes(search.trim().toLowerCase())).length === 0 ? (
+                {myBank.filter((q) => q.text.toLowerCase().includes(search.trim().toLowerCase())).length === 0 ? (
                   <Text style={styles.dim}>{LF("noResults", "No questions match that — try a shorter word.")}</Text>
                 ) : null}
               </View>
             ) : null}
             {config.topics.map((t, i) => {
-              const pool = config.bank.filter((q) => q.topic === t);
+              const pool = myBank.filter((q) => q.topic === t);
               return (
                 <Pressable key={t} style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("practice", t, pool)}>
                   <Text style={styles.cardTitle}>{t}</Text>
@@ -631,11 +652,11 @@ export function Trainer({ config }: { config: TrainerConfig }) {
                 </Pressable>
               );
             })}
-            <Pressable style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("practice", L("mistakes"), config.bank.filter((q) => (progress[q.id]?.wrong ?? 0) > 0))}>
+            <Pressable style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("practice", L("mistakes"), myBank.filter((q) => (progress[q.id]?.wrong ?? 0) > 0))}>
               <Text style={styles.cardTitle}>{L("mistakes")}</Text>
-              <Text style={styles.dim}>{config.bank.filter((q) => (progress[q.id]?.wrong ?? 0) > 0).length} {LF("questionsWord", "questions")}</Text>
+              <Text style={styles.dim}>{myBank.filter((q) => (progress[q.id]?.wrong ?? 0) > 0).length} {LF("questionsWord", "questions")}</Text>
             </Pressable>
-            <Pressable style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("practice", L("bookmarks"), config.bank.filter((q) => state.bookmarks.includes(q.id)))}>
+            <Pressable style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]} onPress={() => startQuiz("practice", L("bookmarks"), myBank.filter((q) => state.bookmarks.includes(q.id)))}>
               <Text style={styles.cardTitle}>{L("bookmarks")} ({state.bookmarks.length})</Text>
             </Pressable>
             {config.metars ? (
@@ -660,7 +681,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
               <Text style={styles.cardTitle}>{config.examCount} {LF("questionsWord", "questions")} · {config.examMinutes} min · {LF("passMark", "pass")} {config.passMark}</Text>
               <Text style={styles.dim}>{L("examInfo")}</Text>
             </View>
-            <Pressable style={[styles.primary, { backgroundColor: config.accent }]} onPress={() => startQuiz("mock", L("mock"), config.bank)}>
+            <Pressable style={[styles.primary, { backgroundColor: config.accent }]} onPress={() => startQuiz("mock", L("mock"), myBank)}>
               <Text style={styles.primaryText}>{L("mockStart")}</Text>
             </Pressable>
             <Text style={styles.section}>{L("mockHistory")}</Text>
@@ -674,7 +695,7 @@ export function Trainer({ config }: { config: TrainerConfig }) {
           <View>
             <Text style={styles.hero}>{L("progress")}</Text>
             <Text style={[styles.bigScore, { color: readyPct >= 70 ? "#177245" : config.accent }]}>{readyPct}%</Text>
-            <Text style={styles.dim}>{seen} / {config.bank.length} {L("seen")} · {L("accuracy")}: {accuracy}%</Text>
+            <Text style={styles.dim}>{seen} / {myBank.length} {L("seen")} · {L("accuracy")}: {accuracy}%</Text>
             {perTopic().map((t) => (
               <View key={t.topic} style={[styles.card, { backgroundColor: config.surface, borderColor: config.border }]}>
                 <Text style={styles.cardTitle}>{t.topic} — {t.pct}%</Text>

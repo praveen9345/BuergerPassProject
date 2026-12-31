@@ -282,7 +282,7 @@ export function App() {
             </div>
             <button type="button" onClick={() => setPaywallOpen(true)}
               className="mt-4 w-full rounded-3xl border-2 border-[var(--gold)] bg-[var(--surface)] p-5 text-left">
-              <span className="serif block text-xl font-bold">⭐ {data.unlocked ? t.lifetimeActive : t.proTitle}</span>
+              <span className="serif block text-xl font-bold">⭐ {data.unlocked ? (data.paidEmail ? t.lifetimeActivePaid : t.lifetimeActive) : t.proTitle}</span>
               <span className="mt-1 block text-sm text-[var(--dim)]">{t.proSub}</span>
               {!data.unlocked && (
                 <span className="mt-2 block text-sm font-semibold">
@@ -521,7 +521,7 @@ export function App() {
       </main>
 
       {paywallOpen && (
-        <Paywall t={t} seen={seen} mocks={data.mocks.length} unlocked={data.unlocked}
+        <Paywall t={t} seen={seen} mocks={data.mocks.length} unlocked={data.unlocked} paid={!!data.paidEmail}
           onUnlock={() => unlockMut.mutate(true)} onClose={() => setPaywallOpen(false)} />
       )}
       <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--border)] bg-[var(--surface)] pb-safe" aria-label={t.mainNav}>
@@ -596,8 +596,8 @@ function GuideCards({ lang, bundesland }: { lang: Lang; bundesland: string }) {
   );
 }
 
-function Paywall({ t, seen, mocks, unlocked, onUnlock, onClose }: {
-  t: Dict; seen: number; mocks: number; unlocked: boolean; onUnlock: () => void; onClose: () => void;
+function Paywall({ t, seen, mocks, unlocked, paid, onUnlock, onClose }: {
+  t: Dict; seen: number; mocks: number; unlocked: boolean; paid: boolean; onUnlock: () => void; onClose: () => void;
 }) {
   const [plan, setPlan] = useState<"free" | "lifetime">("lifetime");
   const [notice, setNotice] = useState(false);
@@ -644,7 +644,7 @@ function Paywall({ t, seen, mocks, unlocked, onUnlock, onClose }: {
             </span>
           </button>
         </div>
-        {(notice || unlocked) && <p className="mt-4 rounded-2xl bg-[var(--green-bg)] p-3 text-sm font-semibold" role="status">{t.lifetimeActive}</p>}
+        {(notice || unlocked) && <p className="mt-4 rounded-2xl bg-[var(--green-bg)] p-3 text-sm font-semibold" role="status">{paid ? t.lifetimeActivePaid : t.lifetimeActive}</p>}
         {plan === "lifetime" && !unlocked && (
           <div className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
             <label className="block text-sm font-semibold" htmlFor="pay-email">{t.payEmailLabel}</label>
@@ -747,7 +747,11 @@ function Settings({ t, lang, bundesland, examDate, unlocked, paidEmail, onMollie
       <div className="mt-4 text-sm font-semibold">{t.chooseLang}</div>
       <div className="mt-2 flex flex-wrap gap-2">
         {LANGS.map((x) => (
-          <button key={x.code} type="button" aria-pressed={l === x.code} onClick={() => setL(x.code)}
+          // Language applies immediately (not only after Save): tapping a
+          // language must change the UI text at once and persist it, so
+          // the choice survives navigation. (Bug Dec 31, 2026: the button
+          // only set local draft state; text never changed until Save.)
+          <button key={x.code} type="button" aria-pressed={l === x.code} onClick={() => { setL(x.code); onSave(bl, x.code, date || null); }}
             className={`rounded-full px-4 py-2 font-semibold ${l === x.code ? "bg-[var(--text)] text-[var(--bg)]" : "bg-[var(--surface2)]"}`}>{x.native}</button>
         ))}
       </div>
@@ -775,7 +779,7 @@ function Settings({ t, lang, bundesland, examDate, unlocked, paidEmail, onMollie
       </div>
       {unlocked && (
         <div className="mt-4 border-t border-[var(--border)] pt-3">
-          <div className="text-sm font-semibold">⭐ {t.lifetimeActive}</div>
+          <div className="text-sm font-semibold">⭐ {paidEmail ? t.lifetimeActivePaid : t.lifetimeActive}</div>
           <button type="button" onClick={onResetFree} className="mt-2 rounded-xl bg-[var(--surface2)] px-4 py-2 text-sm font-bold">{t.resetFree}</button>
         </div>
       )}
