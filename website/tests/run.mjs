@@ -248,7 +248,7 @@ eq(localeFor("xx-YY"), "de_DE", "locale unknown falls back to de_DE");
 
 // 10. i18n parity of all NEW keys across the 6 languages (no empty strings).
 {
-  const NEW_KEYS = ["payEmailLabel", "payEmailPlaceholder", "payWithMollie", "payError", "payFailed", "payCanceled", "paySuccess", "restoreTitle", "restoreButton", "restoreNotFound", "deviceLimit", "removeDevice", "payingRedirect", "devices"];
+  const NEW_KEYS = ["payEmailLabel", "payEmailPlaceholder", "payWithMollie", "payError", "payFailed", "payCanceled", "paySuccess", "restoreTitle", "restoreButton", "restoreNotFound", "deviceLimit", "removeDevice", "payingRedirect", "devices", "launchPriceNote"];
   const langs = ["de", "en", "uk", "ar", "tr", "ru"];
   for (const l of langs) {
     for (const k of NEW_KEYS) {
@@ -263,6 +263,21 @@ eq(localeFor("xx-YY"), "de_DE", "locale unknown falls back to de_DE");
     eq([...Object.keys(STR[l])].sort(), [...base].sort(), `i18n full key parity de vs ${l}`);
   }
   ok(STR.de.payWithMollie.includes("{price}"), "payWithMollie has {price} placeholder");
+}
+
+// 10b. Lifetime card label: launch price €4.99 now, regular €6.99 from 23 Mar 2027.
+{
+  const langs = ["de", "en", "uk", "ar", "tr", "ru"];
+  for (const l of langs) {
+    const label = STR[l].lifetime;
+    const launch = label.includes("4,99") ? label.indexOf("4,99") : label.indexOf("4.99");
+    const regular = label.includes("6,99") ? label.indexOf("6,99") : label.indexOf("6.99");
+    ok(launch >= 0, `i18n ${l}.lifetime shows launch price 4.99`);
+    ok(regular > launch, `i18n ${l}.lifetime shows regular price 6.99 after launch price`);
+    ok(label.includes("23.03.2027") || label.includes("23 Mar 2027"), `i18n ${l}.lifetime names the regular-price date`);
+    const note = STR[l].launchPriceNote;
+    ok(typeof note === "string" && (note.includes("4,99") || note.includes("4.99")), `i18n ${l}.launchPriceNote shows launch price`);
+  }
 }
 
 // 11. Forbidden-strings scan of website/src + website/worker.

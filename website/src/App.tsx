@@ -638,7 +638,7 @@ function Paywall({ t, seen, mocks, unlocked, onUnlock, onClose }: {
           <button type="button" aria-pressed={plan === "lifetime"} onClick={() => setPlan("lifetime")}
             className={`rounded-3xl border-2 p-4 text-left ${plan === "lifetime" ? "border-[var(--gold)] bg-[var(--surface)]" : "border-[var(--border)] bg-[var(--surface)]"}`}>
             <span className="serif block text-lg font-bold">⭐ {t.lifetime}</span>
-            <span className="mt-1 block text-sm text-[var(--dim)]">4,99 € · Startpreis</span>
+            <span className="mt-1 block text-sm text-[var(--dim)]">{t.launchPriceNote}</span>
             <span className="mt-3 block space-y-1.5 text-sm">
               {t.proFeatures.map((f) => <span key={f} className="block">✓ {f}</span>)}
             </span>
