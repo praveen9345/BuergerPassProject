@@ -70,6 +70,13 @@ const de = {
   unlock: "Lifetime freischalten – 4,99 € Startpreis (Vorschau, hier kostenlos)", continueFree: "Kostenlos weiter üben",
   proNote: "Vorschau: Die Bezahlung startet mit der App-Store-Version (StoreKit). Freischalten ist hier zum Testen kostenlos.",
   usedOf: "genutzt", lifetimeActive: "Lifetime aktiv (Vorschau) ✓ – alles freigeschaltet", resetFree: "Zum Testen: zurück zur kostenlosen Version",
+  payEmailLabel: "E-Mail für den Kauf", payEmailPlaceholder: "name@beispiel.de",
+  payWithMollie: "Sicher bezahlen mit Mollie – {price}", payError: "Bezahlung konnte nicht gestartet werden. Bitte erneut versuchen.",
+  payFailed: "Die Zahlung ist fehlgeschlagen. Es wurde nichts berechnet.", payCanceled: "Zahlung abgebrochen – es wurde nichts berechnet.",
+  paySuccess: "Zahlung erfolgreich! Lifetime ist jetzt aktiv. ✓", restoreTitle: "Kauf wiederherstellen", restoreButton: "Kauf wiederherstellen",
+  restoreNotFound: "Kein Kauf für diese E-Mail gefunden.", deviceLimit: "Schon 5 Geräte verbunden. Entferne zuerst ein Gerät.",
+  removeDevice: "Dieses Gerät entfernen", payingRedirect: "Weiter zur sicheren Zahlung…",
+  devices: "Geräte",
 };
 export type Dict = typeof de;
 const en: Dict = {
@@ -135,6 +142,13 @@ const en: Dict = {
   unlock: "Unlock Lifetime – €4.99 launch price (preview, free here)", continueFree: "Keep practising free",
   proNote: "Preview: payment starts with the App Store version (StoreKit). Unlocking here is free for testing.",
   usedOf: "used", lifetimeActive: "Lifetime active (preview) ✓ – everything unlocked", resetFree: "For testing: back to the free version",
+  payEmailLabel: "Email for your purchase", payEmailPlaceholder: "name@example.com",
+  payWithMollie: "Pay securely via Mollie – {price}", payError: "Payment could not be started. Please try again.",
+  payFailed: "Payment failed. Nothing was charged.", payCanceled: "Payment cancelled – nothing was charged.",
+  paySuccess: "Payment successful! Lifetime is now active. ✓", restoreTitle: "Restore purchase", restoreButton: "Restore purchase",
+  restoreNotFound: "No purchase found for this email.", deviceLimit: "Already 5 devices connected. Remove a device first.",
+  removeDevice: "Remove this device", payingRedirect: "Redirecting to secure payment…",
+  devices: "devices",
 };
 const uk: Dict = {
   ...en,
@@ -203,6 +217,13 @@ const uk: Dict = {
   unlock: "Відкрити Lifetime – 4,99 € стартова ціна (попередній перегляд, тут безкоштовно)", continueFree: "Тренуватися безкоштовно далі",
   proNote: "Попередній перегляд: оплата почнеться з версії в App Store (StoreKit). Відкриття тут безкоштовне для тестування.",
   usedOf: "використано", lifetimeActive: "Lifetime активний (попередній перегляд) ✓ – все відкрито", resetFree: "Для тестування: назад до безкоштовної версії",
+  payEmailLabel: "Електронна пошта для покупки", payEmailPlaceholder: "name@example.com",
+  payWithMollie: "Безпечно сплатити через Mollie – {price}", payError: "Не вдалося розпочати оплату. Спробуйте ще раз.",
+  payFailed: "Оплату не виконано. З вас нічого не списано.", payCanceled: "Оплату скасовано – з вас нічого не списано.",
+  paySuccess: "Оплату виконано! Lifetime тепер активний. ✓", restoreTitle: "Відновити покупку", restoreButton: "Відновити покупку",
+  restoreNotFound: "Покупки на цю пошту не знайдено.", deviceLimit: "Уже підключено 5 пристроїв. Спочатку видаліть один.",
+  removeDevice: "Видалити цей пристрій", payingRedirect: "Перехід до безпечної оплати…",
+  devices: "пристроїв",
 };
 const ar: Dict = {
   ...en,
@@ -271,6 +292,13 @@ const ar: Dict = {
   unlock: "فتح Lifetime – 4,99 € سعر الإطلاق (معاينة، مجاني هنا)", continueFree: "متابعة التدرّب مجاناً",
   proNote: "معاينة: يبدأ الدفع مع نسخة App Store (StoreKit). الفتح هنا مجاني للاختبار.",
   usedOf: "مستخدم", lifetimeActive: "Lifetime مفعّل (معاينة) ✓ – كل شيء مفتوح", resetFree: "للاختبار: العودة إلى النسخة المجانية",
+  payEmailLabel: "البريد الإلكتروني للشراء", payEmailPlaceholder: "name@example.com",
+  payWithMollie: "ادفع بأمان عبر Mollie – {price}", payError: "تعذّر بدء الدفع. حاول مرة أخرى.",
+  payFailed: "فشل الدفع. لم يُخصم منك شيء.", payCanceled: "أُلغي الدفع – لم يُخصم منك شيء.",
+  paySuccess: "تم الدفع بنجاح! Lifetime مفعّل الآن. ✓", restoreTitle: "استعادة الشراء", restoreButton: "استعادة الشراء",
+  restoreNotFound: "لا يوجد شراء لهذا البريد الإلكتروني.", deviceLimit: "تم ربط 5 أجهزة بالفعل. أزل جهازاً أولاً.",
+  removeDevice: "إزالة هذا الجهاز", payingRedirect: "جارٍ التحويل إلى الدفع الآمن…",
+  devices: "أجهزة",
 };
 const tr: Dict = {
   ...en,
@@ -339,6 +367,13 @@ const tr: Dict = {
   unlock: "Lifetime aç – 4,99 € lansman fiyatı (önizleme, burada ücretsiz)", continueFree: "Ücretsiz çalışmaya devam et",
   proNote: "Önizleme: ödeme App Store sürümüyle başlar (StoreKit). Burada açmak test için ücretsiz.",
   usedOf: "kullanıldı", lifetimeActive: "Lifetime aktif (önizleme) ✓ – her şey açık", resetFree: "Test için: ücretsiz sürüme dön",
+  payEmailLabel: "Satın alma için e-posta", payEmailPlaceholder: "ornek@eposta.com",
+  payWithMollie: "Mollie ile güvenli öde – {price}", payError: "Ödeme başlatılamadı. Lütfen tekrar deneyin.",
+  payFailed: "Ödeme başarısız oldu. Hiçbir ücret alınmadı.", payCanceled: "Ödeme iptal edildi – hiçbir ücret alınmadı.",
+  paySuccess: "Ödeme başarılı! Lifetime artık aktif. ✓", restoreTitle: "Satın almayı geri yükle", restoreButton: "Satın almayı geri yükle",
+  restoreNotFound: "Bu e-posta için satın alma bulunamadı.", deviceLimit: "Zaten 5 cihaz bağlı. Önce bir cihazı kaldırın.",
+  removeDevice: "Bu cihazı kaldır", payingRedirect: "Güvenli ödemeye yönlendiriliyor…",
+  devices: "cihaz",
 };
 const ru: Dict = {
   ...en,
@@ -407,6 +442,13 @@ const ru: Dict = {
   unlock: "Открыть Lifetime – 4,99 € стартовая цена (предпросмотр, здесь бесплатно)", continueFree: "Тренироваться бесплатно дальше",
   proNote: "Предпросмотр: оплата начнётся с версии в App Store (StoreKit). Открытие здесь бесплатно для тестирования.",
   usedOf: "использовано", lifetimeActive: "Lifetime активен (предпросмотр) ✓ – всё открыто", resetFree: "Для тестирования: назад к бесплатной версии",
+  payEmailLabel: "Почта для покупки", payEmailPlaceholder: "name@example.com",
+  payWithMollie: "Безопасно оплатить через Mollie – {price}", payError: "Не удалось начать оплату. Попробуйте ещё раз.",
+  payFailed: "Оплата не прошла. С вас ничего не списано.", payCanceled: "Оплата отменена – с вас ничего не списано.",
+  paySuccess: "Оплата прошла! Lifetime теперь активен. ✓", restoreTitle: "Восстановить покупку", restoreButton: "Восстановить покупку",
+  restoreNotFound: "Покупка на эту почту не найдена.", deviceLimit: "Уже подключено 5 устройств. Сначала удалите одно.",
+  removeDevice: "Удалить это устройство", payingRedirect: "Переход к безопасной оплате…",
+  devices: "устройств",
 };
 
 export const STR: Record<Lang, Dict> = { de, en, uk, ar, tr, ru };

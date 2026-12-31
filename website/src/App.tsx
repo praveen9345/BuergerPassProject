@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, keywordFor } from "./api";
+import * as pay from "./pay";
 // Code-split heavy screens: not in the initial bundle (perf audit 29 Dec 2026).
 const ReadyCheck = lazy(() => import("./ReadyCheck"));
 const PictureCoach = lazy(() => import("./PictureCoach"));
@@ -88,6 +89,33 @@ export function App() {
   const [search, setSearch] = useState("");
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [backupMsg, setBackupMsg] = useState("");
+  const [payNotice, setPayNotice] = useState("");
+  // Return from Mollie checkout (?paid=1&payment=tr_...): verify with the
+  // server (which re-checks the payment with Mollie) and only then unlock.
+  const payReturnHandled = useRef(false);
+  useEffect(() => {
+    if (payReturnHandled.current) return;
+    payReturnHandled.current = true;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("paid") !== "1") return;
+    const paymentId = params.get("payment");
+    const deviceId = pay.getDeviceId();
+    void api.setDeviceId({ deviceId });
+    pay.verifyReturn(paymentId, deviceId).then(async (r) => {
+      if (r.paid && r.email) {
+        await api.setPaidEmail({ email: r.email });
+        pay.setPaidEmail(r.email);
+        unlockMut.mutate(true);
+        setPayNotice(r.deviceLimit ? t.deviceLimit : t.paySuccess);
+      } else if (paymentId) {
+        setPayNotice(t.payCanceled);
+      }
+      const url = new URL(window.location.href);
+      url.searchParams.delete("paid");
+      url.searchParams.delete("payment");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    }).catch(() => setPayNotice(t.payFailed));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const backupInputRef = useRef<HTMLInputElement | null>(null);
   const exportBackup = async () => {
     const { json } = await api.exportData({});
@@ -216,6 +244,11 @@ export function App() {
           <>
             <h1 className="serif text-4xl font-bold leading-tight">{t.heroTitle}</h1>
             <p className="mt-2 text-[var(--dim)]">{t.heroSub}</p>
+            {payNotice && (
+              <p className="mt-4 rounded-2xl bg-[var(--green-bg)] p-3 text-sm font-semibold" role="status">
+                {payNotice} <button type="button" onClick={() => setPayNotice("")} className="ml-2 underline" aria-label={t.close}>✕</button>
+              </p>
+            )}
             <div className="mt-5 flex items-center gap-5 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
               <ReadinessRing value={readiness} label={t.readiness} />
               <div className="min-w-0">
@@ -282,6 +315,8 @@ export function App() {
               </button>
             ))}
             <Settings t={t} lang={lang} bundesland={bundesland} examDate={data.examDate} unlocked={data.unlocked}
+              paidEmail={data.paidEmail}
+              onMollieUnlock={(email) => { void api.setPaidEmail({ email }); pay.setPaidEmail(email); unlockMut.mutate(true); }}
               onResetFree={() => unlockMut.mutate(false)}
               onSave={(bl, l, date) => { setLangOverride(l); saveSettings.mutate({ bundesland: bl, language: l, examDate: date, onboarded: true }); }} />
             <p className="mt-6 text-xs leading-relaxed text-[var(--dim)]">{t.disclaimer}</p>
@@ -566,6 +601,23 @@ function Paywall({ t, seen, mocks, unlocked, onUnlock, onClose }: {
 }) {
   const [plan, setPlan] = useState<"free" | "lifetime">("lifetime");
   const [notice, setNotice] = useState(false);
+  // Mollie paid checkout (alongside the free preview unlock below).
+  const [payEmail, setPayEmail] = useState("");
+  const [paying, setPaying] = useState(false);
+  const [payErr, setPayErr] = useState("");
+  const startMolliePay = async () => {
+    const email = payEmail.trim().toLowerCase();
+    if (!email || !email.includes("@")) { setPayErr(t.payError); return; }
+    setPayErr("");
+    setPaying(true);
+    try {
+      const { checkoutUrl } = await pay.createCheckout(email);
+      window.location.href = checkoutUrl;
+    } catch {
+      setPayErr(t.payError);
+      setPaying(false);
+    }
+  };
   return (
     <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/50 sm:items-center" role="dialog" aria-modal="true" aria-label={t.proTitle}>
       <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-[var(--bg)] p-5 pb-safe text-[var(--text)] sm:rounded-3xl">
@@ -593,6 +645,19 @@ function Paywall({ t, seen, mocks, unlocked, onUnlock, onClose }: {
           </button>
         </div>
         {(notice || unlocked) && <p className="mt-4 rounded-2xl bg-[var(--green-bg)] p-3 text-sm font-semibold" role="status">{t.lifetimeActive}</p>}
+        {plan === "lifetime" && !unlocked && (
+          <div className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+            <label className="block text-sm font-semibold" htmlFor="pay-email">{t.payEmailLabel}</label>
+            <input id="pay-email" type="email" inputMode="email" autoComplete="email" value={payEmail}
+              onChange={(e) => setPayEmail(e.target.value)} placeholder={t.payEmailPlaceholder}
+              className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3" />
+            {payErr && <p className="mt-2 text-sm font-semibold text-[var(--red)]" role="alert">{payErr}</p>}
+            <button type="button" onClick={startMolliePay} disabled={paying}
+              className="mt-3 w-full rounded-3xl bg-[var(--accent)] p-4 text-lg font-bold text-[var(--on-accent)] disabled:opacity-70">
+              {paying ? t.payingRedirect : t.payWithMollie.replace("{price}", pay.displayPrice())}
+            </button>
+          </div>
+        )}
         <button type="button" onClick={() => {
             if (plan === "lifetime" && !unlocked) { onUnlock(); setNotice(true); }
             else onClose();
@@ -630,8 +695,10 @@ function ModeCard({ label, onClick, disabled }: { label: string; onClick: () => 
   );
 }
 
-function Settings({ t, lang, bundesland, examDate, unlocked, onResetFree, onSave }: {
+function Settings({ t, lang, bundesland, examDate, unlocked, paidEmail, onMollieUnlock, onResetFree, onSave }: {
   t: Dict; lang: Lang; bundesland: string; examDate: string | null; unlocked: boolean;
+  paidEmail: string | null;
+  onMollieUnlock: (email: string) => void;
   onResetFree: () => void;
   onSave: (bl: string, l: Lang, date: string | null) => void;
 }) {
@@ -639,6 +706,34 @@ function Settings({ t, lang, bundesland, examDate, unlocked, onResetFree, onSave
   const [l, setL] = useState<Lang>(lang);
   const [date, setDate] = useState(examDate ?? "");
   const [saved, setSaved] = useState(false);
+  // Restore a Mollie purchase on this device.
+  const [restoreEmail, setRestoreEmail] = useState(paidEmail ?? "");
+  const [restoreMsg, setRestoreMsg] = useState("");
+  const [deviceCount, setDeviceCount] = useState<number | null>(null);
+  useEffect(() => { setRestoreEmail(paidEmail ?? ""); }, [paidEmail]);
+  useEffect(() => {
+    if (!paidEmail) return;
+    pay.checkPaid(paidEmail, pay.getDeviceId()).then((r) => {
+      if (r.paid && typeof r.deviceCount === "number") setDeviceCount(r.deviceCount);
+    }).catch(() => undefined);
+  }, [paidEmail]);
+  const doRestore = async () => {
+    const email = restoreEmail.trim().toLowerCase();
+    if (!email || !email.includes("@")) { setRestoreMsg(t.restoreNotFound); return; }
+    const r = await pay.checkPaid(email, pay.getDeviceId());
+    if (r.paid) {
+      setRestoreMsg(t.paySuccess);
+      onMollieUnlock(email);
+      if (typeof r.deviceCount === "number") setDeviceCount(r.deviceCount);
+    } else {
+      setRestoreMsg(r.deviceLimit ? t.deviceLimit : t.restoreNotFound);
+    }
+  };
+  const doRemoveDevice = async () => {
+    if (!paidEmail) return;
+    const r = await pay.removeDevice(paidEmail, pay.getDeviceId());
+    if (r.ok && typeof r.count === "number") setDeviceCount(r.count);
+  };
   useEffect(() => { setBl(bundesland); }, [bundesland]);
   useEffect(() => { setL(lang); }, [lang]);
   useEffect(() => { setDate(examDate ?? ""); }, [examDate]);
@@ -661,6 +756,23 @@ function Settings({ t, lang, bundesland, examDate, unlocked, onResetFree, onSave
       <button type="button" onClick={() => { onSave(bl, l, date || null); setSaved(true); setTimeout(() => setSaved(false), 2000); }}
         className="mt-4 w-full rounded-2xl bg-[var(--accent)] py-3 font-bold text-[var(--on-accent)]">{saved ? t.saved : t.save}</button>
       <p className="mt-3 text-xs text-[var(--dim)]">{t.languageNote}</p>
+      <div className="mt-4 border-t border-[var(--border)] pt-3">
+        <h3 className="text-base font-bold">{t.restoreTitle}</h3>
+        <label className="mt-2 block text-sm font-semibold" htmlFor="restore-email">{t.payEmailLabel}</label>
+        <input id="restore-email" type="email" inputMode="email" autoComplete="email" value={restoreEmail}
+          onChange={(e) => setRestoreEmail(e.target.value)} placeholder={t.payEmailPlaceholder}
+          className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3" />
+        <button type="button" onClick={doRestore}
+          className="mt-2 w-full rounded-2xl bg-[var(--surface2)] py-3 font-bold">{t.restoreButton}</button>
+        {restoreMsg && <p className="mt-2 text-sm font-semibold" role="status">{restoreMsg}</p>}
+        {paidEmail && (
+          <div className="mt-3 text-sm">
+            <div className="font-semibold">⭐ {paidEmail}</div>
+            {deviceCount != null && <div className="mt-1 text-[var(--dim)]">{deviceCount}/5 {t.devices}</div>}
+            <button type="button" onClick={doRemoveDevice} className="mt-2 rounded-xl bg-[var(--surface2)] px-4 py-2 text-sm font-bold">{t.removeDevice}</button>
+          </div>
+        )}
+      </div>
       {unlocked && (
         <div className="mt-4 border-t border-[var(--border)] pt-3">
           <div className="text-sm font-semibold">⭐ {t.lifetimeActive}</div>

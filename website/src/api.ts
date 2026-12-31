@@ -24,6 +24,7 @@ export interface CatalogueStatus { stand: string; checkedAt: string | null; note
 export interface State {
   bundesland: string; language: string; examDate: string | null;
   onboarded: boolean; unlocked: boolean;
+  paidEmail: string | null; deviceId: string | null;
   attempts: AttemptSummary[]; bookmarks: string[]; mocks: MockResult[];
   checklist: ChecklistItem[]; catalogue: CatalogueStatus; totalAttempts: number;
 }
@@ -35,6 +36,7 @@ interface RawAttempt { questionId: string; correct: boolean; mode: string; at: n
 interface Stored {
   bundesland: string; language: Lang; examDate: string | null;
   onboarded: boolean; unlocked: boolean;
+  paidEmail: string | null; deviceId: string | null;
   attempts: RawAttempt[]; bookmarks: string[];
   mocks: MockResult[]; checklist: ChecklistItem[]; nextMockId: number;
 }
@@ -43,6 +45,7 @@ function defaults(): Stored {
   return {
     bundesland: "Berlin", language: "de", examDate: null,
     onboarded: false, unlocked: false,
+    paidEmail: null, deviceId: null,
     attempts: [], bookmarks: [], mocks: [], checklist: [], nextMockId: 1,
   };
 }
@@ -56,6 +59,8 @@ function load(): Stored {
     return {
       ...d, ...parsed,
       language: (parsed.language && (LANGS as readonly string[]).includes(parsed.language)) ? parsed.language : d.language,
+      paidEmail: typeof parsed.paidEmail === "string" ? parsed.paidEmail : null,
+      deviceId: typeof parsed.deviceId === "string" ? parsed.deviceId : null,
       attempts: Array.isArray(parsed.attempts) ? parsed.attempts : [],
       bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
       mocks: Array.isArray(parsed.mocks) ? parsed.mocks : [],
@@ -137,6 +142,7 @@ export const api = {
     return {
       bundesland: s.bundesland, language: s.language, examDate: s.examDate,
       onboarded: s.onboarded, unlocked: s.unlocked,
+      paidEmail: s.paidEmail, deviceId: s.deviceId,
       attempts: summarise(s.attempts),
       bookmarks: s.bookmarks,
       mocks: [...s.mocks].sort((a, b) => b.id - a.id).slice(0, 30),
@@ -161,6 +167,23 @@ export const api = {
     s.unlocked = args.unlocked;
     save(s);
     return { ok: true, unlocked: args.unlocked };
+  },
+
+  // Mollie paid purchase: which email paid, and this device's id
+  // (5-device limit). Stored alongside the preview unlock; old states
+  // without these fields load as null (see load()).
+  async setPaidEmail(args: { email: string | null }): Promise<{ ok: boolean }> {
+    const s = load();
+    s.paidEmail = args.email;
+    save(s);
+    return { ok: true };
+  },
+
+  async setDeviceId(args: { deviceId: string }): Promise<{ ok: boolean }> {
+    const s = load();
+    s.deviceId = args.deviceId;
+    save(s);
+    return { ok: true };
   },
 
   async recordAttempt(args: { questionId: string; correct: boolean; mode: string }): Promise<{ ok: boolean }> {
