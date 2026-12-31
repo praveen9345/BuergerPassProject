@@ -80,6 +80,16 @@ export async function markPaid(
   return next;
 }
 
+// Remove the paid record for an email (e.g. after a full refund) and the
+// payment lookup for its payment id. Returns true when a record existed.
+export async function revokePaid(kv: KVLike, email: string): Promise<boolean> {
+  const rec = await getPaidRecord(kv, email);
+  if (!rec) return false;
+  await kv.delete(paidKey(email));
+  await kv.delete(paymentKey(rec.paymentId));
+  return true;
+}
+
 export type RegisterResult =
   | { ok: true; record: PaidRecord }
   | { ok: false; error: "device_limit"; devices: Device[] };

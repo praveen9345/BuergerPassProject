@@ -15,13 +15,14 @@
 // it is never logged, never returned, and never appears in any message.
 import { CONFIG, localeFor } from "./config";
 import { currentAmount, isValidEmail, normalizeEmail } from "./validate";
-import { MollieHttpError, createPayment, getPayment, updatePayment } from "./mollie";
+import { MollieHttpError, createPayment, getPayment, updatePayment, type MolliePayment } from "./mollie";
 import {
   checkRateLimit,
   getPaidRecord,
   markPaid,
   registerDevice,
   removeDevice,
+  revokePaid,
   type KVLike,
 } from "./store";
 
@@ -58,6 +59,16 @@ function sameOrigin(request: Request): boolean {
   } catch {
     return false;
   }
+}
+
+// A Mollie payment counts as fully refunded when amountRefunded covers the
+// full amount. Mollie keeps status "paid" after a refund, so the refunded
+// amount — not the status — is the signal. A partial refund keeps access:
+// the buyer still paid for the product.
+function isFullyRefunded(payment: MolliePayment): boolean {
+  const amount = parseFloat(payment.amount?.value ?? "0");
+  const refunded = parseFloat(payment.amountRefunded?.value ?? "0");
+  return amount > 0 && refunded >= amount;
 }
 
 async function handleCreate(request: Request, env: Env): Promise<Response> {
@@ -124,14 +135,20 @@ async function handleWebhook(request: Request, env: Env): Promise<Response> {
   if (payment.status === "paid") {
     const email = normalizeEmail(payment.metadata?.email);
     if (email && isValidEmail(email)) {
-      const amount = payment.amount?.value ?? currentAmount();
-      const currency = payment.amount?.currency ?? CONFIG.currency;
-      await markPaid(env.PAID, email, {
-        paymentId: payment.id,
-        paidAt: payment.paidAt ?? new Date().toISOString(),
-        amount,
-        currency,
-      });
+      // A full refund revokes access (Mollie sends no webhook for refunds
+      // and keeps status "paid", so the refunded amount is the signal).
+      if (isFullyRefunded(payment)) {
+        await revokePaid(env.PAID, email);
+      } else {
+        const amount = payment.amount?.value ?? currentAmount();
+        const currency = payment.amount?.currency ?? CONFIG.currency;
+        await markPaid(env.PAID, email, {
+          paymentId: payment.id,
+          paidAt: payment.paidAt ?? new Date().toISOString(),
+          amount,
+          currency,
+        });
+      }
     }
   }
   return json({ ok: true });
@@ -153,6 +170,11 @@ async function handleVerify(request: Request, env: Env): Promise<Response> {
   }
   const email = normalizeEmail(payment.metadata?.email);
   if (payment.status !== "paid" || !email || !isValidEmail(email)) {
+    return json({ paid: false });
+  }
+  // A fully refunded payment must not unlock (or keep) access.
+  if (isFullyRefunded(payment)) {
+    await revokePaid(env.PAID, email);
     return json({ paid: false });
   }
   const amount = payment.amount?.value ?? currentAmount();
@@ -178,6 +200,23 @@ async function handleStatus(request: Request, env: Env): Promise<Response> {
   if (!email || !isValidEmail(email)) return json({ paid: false });
   const rec = await getPaidRecord(env.PAID, email);
   if (!rec) return json({ paid: false });
+  // Re-validate with Mollie: a full refund must revoke access, and Mollie
+  // sends no webhook for refunds (status stays "paid"), so the KV record
+  // alone cannot tell. Fail open on Mollie errors — never lock out a paying
+  // user because of a transient fetch failure; only a positively reported
+  // full refund revokes.
+  const key = env.MOLLIE_API_KEY;
+  if (key) {
+    try {
+      const payment = await getPayment(key, rec.paymentId);
+      if (isFullyRefunded(payment)) {
+        await revokePaid(env.PAID, email);
+        return json({ paid: false });
+      }
+    } catch {
+      // Keep the KV record (fail open).
+    }
+  }
   let deviceLimit = false;
   let count = rec.devices.length;
   if (device) {

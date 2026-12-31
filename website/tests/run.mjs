@@ -40,8 +40,8 @@ const PLACEHOLDER_KEY = "test_00000000000000000000000000000000";
 const calls = []; // every fetch call the worker makes
 let payments = {}; // id -> payment object (or {__status: n} for an HTTP error)
 let mollieThrows = false;
-function molliePayment(id, status, email) {
-  return { id, status, amount: { value: "4.99", currency: "EUR" }, description: "BuergerPass Lifetime", metadata: { email, product: "buergerpass" }, paidAt: "2026-12-31T10:00:00+00:00", _links: { checkout: { href: `https://checkout.example/pay/${id}` } } };
+function molliePayment(id, status, email, refunded = "0.00") {
+  return { id, status, amount: { value: "4.99", currency: "EUR" }, amountRefunded: { value: refunded, currency: "EUR" }, amountRemaining: { value: (4.99 - parseFloat(refunded)).toFixed(2), currency: "EUR" }, description: "BuergerPass Lifetime", metadata: { email, product: "buergerpass" }, paidAt: "2026-12-31T10:00:00+00:00", _links: { checkout: { href: `https://checkout.example/pay/${id}` } } };
 }
 globalThis.fetch = async (url, init = {}) => {
   calls.push({ url: String(url), method: init.method ?? "GET", body: init.body ? String(init.body) : undefined });
@@ -388,6 +388,55 @@ eq(localeFor("xx-YY"), "de_DE", "locale unknown falls back to de_DE");
   ok(/paidEmail \? t\.lifetimeActivePaid : t\.lifetimeActive/.test(appSrc), "pro card / Settings show the paid label when paidEmail is set");
   ok(/paid \? t\.lifetimeActivePaid : t\.lifetimeActive/.test(appSrc), "Paywall shows the paid label when paid");
   ok(/paid=\{!!data\.paidEmail\}/.test(appSrc), "App passes paid into Paywall");
+}
+
+// 15. Refund auto-revoke (regression: Dec 31, 2026 — the worker had no
+// refund handling; a refunded email still showed paid on the site. Mollie
+// keeps status "paid" after a refund, so amountRefunded is the signal).
+{
+  const kv = new MemKV(); const env = makeEnv(kv);
+  const webhook = (id) => call(env, "/api/pay/webhook", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `id=${id}` });
+  // Paid record first, then the same payment fully refunded via webhook.
+  payments = { tr_ref1: molliePayment("tr_ref1", "paid", "refund@example.com") };
+  await webhook("tr_ref1");
+  eq(JSON.parse(await kv.get("paid:bp:refund@example.com"))?.paymentId, "tr_ref1", "refund setup: paid record exists");
+  payments = { tr_ref1: molliePayment("tr_ref1", "paid", "refund@example.com", "4.99") };
+  const r = await webhook("tr_ref1");
+  eq(r.status, 200, "webhook refunded 200");
+  eq(await kv.get("paid:bp:refund@example.com"), null, "webhook fully refunded removes the paid record");
+  eq(await kv.get("pay:tr_ref1"), null, "webhook fully refunded removes the payment lookup");
+  const st = await call(env, "/api/pay/status?email=refund@example.com");
+  eq(st.body, { paid: false }, "status after refund paid:false");
+  // Partial refund keeps access.
+  payments = { tr_ref2: molliePayment("tr_ref2", "paid", "partial@example.com") };
+  await webhook("tr_ref2");
+  payments = { tr_ref2: molliePayment("tr_ref2", "paid", "partial@example.com", "1.00") };
+  await webhook("tr_ref2");
+  const st2 = await call(env, "/api/pay/status?email=partial@example.com");
+  eq(st2.body.paid, true, "partial refund keeps access");
+  // Verify with a refunded payment -> paid:false + record removed.
+  payments = { tr_ref3: molliePayment("tr_ref3", "paid", "vref@example.com") };
+  await webhook("tr_ref3");
+  payments = { tr_ref3: molliePayment("tr_ref3", "paid", "vref@example.com", "4.99") };
+  const v = await call(env, "/api/pay/verify?payment=tr_ref3");
+  eq(v.body, { paid: false }, "verify refunded payment paid:false");
+  eq(await kv.get("paid:bp:vref@example.com"), null, "verify refunded removes the paid record");
+  // Status re-validation: paid record + Mollie says refunded -> revoked.
+  payments = { tr_ref4: molliePayment("tr_ref4", "paid", "sref@example.com") };
+  await webhook("tr_ref4");
+  payments = { tr_ref4: molliePayment("tr_ref4", "paid", "sref@example.com", "4.99") };
+  const s = await call(env, "/api/pay/status?email=sref@example.com");
+  eq(s.body, { paid: false }, "status re-validation revokes a refunded payment");
+  eq(await kv.get("paid:bp:sref@example.com"), null, "status re-validation removes the record");
+  // Status fail-open: Mollie down -> paid record kept, still paid.
+  payments = { tr_ref5: molliePayment("tr_ref5", "paid", "down@example.com") };
+  await webhook("tr_ref5");
+  mollieThrows = true;
+  const d = await call(env, "/api/pay/status?email=down@example.com");
+  eq(d.body.paid, true, "status fails open when Mollie is down");
+  mollieThrows = false;
+  const d2 = await call(env, "/api/pay/status?email=down@example.com");
+  eq(d2.body.paid, true, "status still paid after Mollie recovers");
 }
 
 fs.rmSync(entry, { force: true }); fs.rmSync(out, { force: true });

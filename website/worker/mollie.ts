@@ -22,6 +22,10 @@ export interface MolliePayment {
   id: string;
   status: string;
   amount: MollieAmount;
+  // Mollie keeps status "paid" after a refund; the refunded amount is the
+  // signal (amountRefunded == amount means fully refunded).
+  amountRefunded?: MollieAmount;
+  amountRemaining?: MollieAmount;
   description?: string;
   metadata?: Record<string, unknown> | null;
   paidAt?: string | null;
